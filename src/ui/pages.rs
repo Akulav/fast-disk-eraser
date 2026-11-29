@@ -264,9 +264,14 @@ fn drive_list(app: &mut EraserApp, ui: &mut Ui) {
             p.text(pos2(x, rect.top() + 22.0), Align2::LEFT_CENTER, &d.label, bold(15.0), TEXT);
             let mut meta = vec![d.mount.display().to_string(), d.fs.clone()];
             match d.kind {
-                DriveKind::Ssd => meta.push("SSD".into()),
-                DriveKind::Hdd => meta.push("HDD".into()),
+                DriveKind::Ssd | DriveKind::Hdd => meta.push(d.media.kind.label().into()),
                 DriveKind::Unknown => {}
+            }
+            if d.media.trim == Some(true) {
+                meta.push("TRIM".into());
+            }
+            if d.system {
+                meta.push("system".into());
             }
             if d.removable {
                 meta.push("removable".into());

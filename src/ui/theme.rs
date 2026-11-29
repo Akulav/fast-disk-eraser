@@ -1,35 +1,37 @@
-//! Colors, fonts and the global egui style. The look follows Akulav's newer apps (Hyve, Lumen): a deep blue-black
-//! backdrop with soft glows, glass panels with hairline borders, and this app's ember accent from its icon.
+//! Colors, fonts and the global egui style (the Linux window). The colours are the dark set of the tokens shared by
+//! Akulav's apps (`auto-node/public/app.css`, and the GPUI window in `src/gui/theme.rs`): blue-black background,
+//! hairline borders, the #5b9dff accent, 16 / 10 px corners.
 
 use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin, Rect, Shadow, Stroke, Visuals};
 
-pub const BG: Color32 = Color32::from_rgb(32, 32, 32);
-/// Solid surfaces (popups, dialogs) and the base under glass.
-pub const SURFACE: Color32 = Color32::from_rgb(43, 43, 43);
-pub const SURFACE_2: Color32 = Color32::from_rgb(45, 45, 45);
-pub const SURFACE_3: Color32 = Color32::from_rgb(56, 56, 56);
-pub const BORDER: Color32 = Color32::from_rgb(58, 58, 58);
-pub const BORDER_HI: Color32 = Color32::from_rgb(76, 76, 76);
-/// Cards and panels: a flat layer one step above the window (Windows 11's card fill, no blur).
+pub const BG: Color32 = Color32::from_rgb(0x0a, 0x0c, 0x11);
+/// Solid surfaces (cards, popups, dialogs).
+pub const SURFACE: Color32 = Color32::from_rgb(0x13, 0x16, 0x1d);
+pub const SURFACE_2: Color32 = Color32::from_rgb(0x1b, 0x1f, 0x28);
+pub const SURFACE_3: Color32 = Color32::from_rgb(0x26, 0x2b, 0x36);
+/// rgba(255,255,255,.08) / .15 over the background, as solid colours.
+pub const BORDER: Color32 = Color32::from_rgb(0x1f, 0x22, 0x28);
+pub const BORDER_HI: Color32 = Color32::from_rgb(0x30, 0x33, 0x39);
+/// Cards and panels.
 pub const GLASS: Color32 = SURFACE;
 pub const GLASS_BORDER: Color32 = BORDER;
-pub const TEXT: Color32 = Color32::from_rgb(255, 255, 255);
-pub const MUTED: Color32 = Color32::from_rgb(207, 207, 207);
-pub const FAINT: Color32 = Color32::from_rgb(157, 157, 157);
-pub const ACCENT: Color32 = Color32::from_rgb(96, 205, 255);
-pub const ACCENT_HI: Color32 = Color32::from_rgb(153, 235, 255);
-pub const ON_ACCENT: Color32 = Color32::from_rgb(0, 0, 0);
-pub const ACCENT_LO: Color32 = Color32::from_rgb(0, 120, 212);
-pub const DANGER: Color32 = Color32::from_rgb(255, 153, 164);
-pub const GOLD: Color32 = Color32::from_rgb(252, 225, 0);
-pub const GREEN: Color32 = Color32::from_rgb(108, 203, 95);
-pub const BLUE: Color32 = Color32::from_rgb(96, 205, 255);
+pub const TEXT: Color32 = Color32::from_rgb(0xf2, 0xf4, 0xf8);
+pub const MUTED: Color32 = Color32::from_rgb(0xc3, 0xc8, 0xd3);
+pub const FAINT: Color32 = Color32::from_rgb(0x86, 0x8d, 0x9c);
+pub const ACCENT: Color32 = Color32::from_rgb(0x5b, 0x9d, 0xff);
+pub const ACCENT_HI: Color32 = Color32::from_rgb(0x7c, 0xb1, 0xff);
+pub const ON_ACCENT: Color32 = Color32::from_rgb(0xff, 0xff, 0xff);
+pub const ACCENT_LO: Color32 = Color32::from_rgb(0x2d, 0x6f, 0xe8);
+pub const DANGER: Color32 = Color32::from_rgb(0xff, 0x69, 0x61);
+pub const GOLD: Color32 = Color32::from_rgb(0xff, 0xb3, 0x40);
+pub const GREEN: Color32 = Color32::from_rgb(0x30, 0xd1, 0x58);
+pub const BLUE: Color32 = Color32::from_rgb(0x5b, 0x9d, 0xff);
 
-pub const R_SM: u8 = 4;
-pub const R_MD: u8 = 4;
-pub const R_LG: u8 = 8;
+pub const R_SM: u8 = 8;
+pub const R_MD: u8 = 10;
+pub const R_LG: u8 = 16;
 /// Gap between the window edge, the sidebar and the content.
 pub const GAP: i8 = 14;
 
@@ -109,7 +111,7 @@ pub fn apply_style(ctx: &egui::Context) {
         v.override_text_color = None;
         v.panel_fill = BG;
         v.window_fill = SURFACE;
-        v.extreme_bg_color = Color32::from_rgb(28, 28, 28); // text fields, like Windows 11's text boxes
+        v.extreme_bg_color = SURFACE_2; // text fields
         v.faint_bg_color = SURFACE_2;
         v.code_bg_color = SURFACE_2;
         v.window_stroke = Stroke::new(1.0_f32, BORDER);

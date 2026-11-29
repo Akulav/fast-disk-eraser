@@ -39,9 +39,9 @@ pub const EXE_NAME: &str = if cfg!(windows) { "FastDiskEraser.exe" } else { "Fas
 pub const MARKER: &str = ".fde-install";
 /// Everything the app keeps in its folder. Settings come last so a half-finished delete never
 /// looks like a complete data folder.
-pub const DATA_ENTRIES: &[&str] = &["cache", "window.ron", "history.json", "settings.json"];
-/// Window size and position, kept by the UI toolkit in the app folder.
-pub const WINDOW_STATE_FILE: &str = "window.ron";
+pub const DATA_ENTRIES: &[&str] = &["cache", "window.ron", "window.json", "history.json", "settings.json"];
+/// Window size and position, kept in the app folder (egui's own file, or the GPUI window's).
+pub const WINDOW_STATE_FILE: &str = if cfg!(feature = "egui-ui") { "window.ron" } else { "window.json" };
 const NEW_SUFFIX: &str = ".new";
 const OLD_SUFFIX: &str = ".old";
 

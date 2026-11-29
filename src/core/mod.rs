@@ -3,6 +3,8 @@
 pub mod drives;
 pub mod erase;
 pub mod freespace;
+pub mod io;
+pub mod media;
 pub mod method;
 pub mod progress;
 pub mod rng;

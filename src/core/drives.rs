@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::media::{self, MediaInfo, MediaKind};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DriveKind {
     Ssd,
@@ -15,11 +17,17 @@ pub struct Drive {
     pub label: String,
     pub mount: PathBuf,
     pub fs: String,
+    /// Coarse kind for the egui window; [`Drive::media`] has the details.
+    #[cfg_attr(not(feature = "egui-ui"), allow(dead_code))]
     pub kind: DriveKind,
     pub removable: bool,
     pub read_only: bool,
     pub total: u64,
     pub available: u64,
+    /// NVMe / SSD / hard disk, TRIM and sector size, asked from the drive itself where possible.
+    pub media: MediaInfo,
+    /// The operating system runs from this drive.
+    pub system: bool,
 }
 
 impl Drive {
@@ -83,13 +91,23 @@ pub fn list() -> Vec<Drive> {
         if d.total_space() == 0 || hidden(&mount, &fs) || out.iter().any(|o| o.mount == mount) {
             continue;
         }
+        let mut m = media::detect(&mount);
+        if m.kind == MediaKind::Unknown {
+            m.kind = match d.kind() {
+                sysinfo::DiskKind::SSD => MediaKind::Ssd,
+                sysinfo::DiskKind::HDD => MediaKind::Hdd,
+                _ => MediaKind::Unknown,
+            };
+        }
         out.push(Drive {
             label: display_label(&d.name().to_string_lossy(), &mount),
-            kind: match d.kind() {
-                sysinfo::DiskKind::SSD => DriveKind::Ssd,
-                sysinfo::DiskKind::HDD => DriveKind::Hdd,
-                _ => DriveKind::Unknown,
+            kind: match m.kind {
+                MediaKind::Nvme | MediaKind::Ssd => DriveKind::Ssd,
+                MediaKind::Hdd => DriveKind::Hdd,
+                MediaKind::Unknown => DriveKind::Unknown,
             },
+            system: media::is_system_volume(&mount),
+            media: m,
             removable: d.is_removable(),
             read_only: d.is_read_only(),
             total: d.total_space(),

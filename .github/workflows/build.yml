@@ -103,11 +103,12 @@ jobs:
         run: |
           pip install ziglang
           cargo install cargo-zigbuild --locked
+      # Linux keeps the egui window (GPUI's Linux backend needs Vulkan and libraries this portable build can't carry).
       - name: Test
-        run: cargo test --release
+        run: cargo test --release --features egui-ui
       - name: Build (glibc 2.28+)
         run: |
-          cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.28
+          cargo zigbuild --release --features egui-ui --target x86_64-unknown-linux-gnu.2.28
           cp target/x86_64-unknown-linux-gnu/release/FastDiskEraser FastDiskEraser-linux-x64
           chmod +x FastDiskEraser-linux-x64
       - uses: actions/upload-artifact@v4

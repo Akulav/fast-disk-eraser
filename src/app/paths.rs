@@ -5,7 +5,7 @@
 //! FastDiskEraser/
 //!   settings.json     preferences
 //!   history.json      past erases (counts and sizes only, never file names)
-//!   window.ron        window size and position
+//!   window.json       window size and position (window.ron on Linux)
 //!   cache/update/     a downloaded update, until it is installed
 //!   .fde-install      marks the install folder (holds the installed version)
 //! ```

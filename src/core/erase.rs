@@ -9,8 +9,10 @@
 //!    name doesn't survive in the directory entry), then delete it.
 //!
 //! Folders are walked without following symbolic links or junctions: a link is deleted, never
-//! what it points to. Several files are erased at once (one thread each), which keeps SSDs busy
-//! when there are many small files.
+//! what it points to. How the writes happen depends on the drive ([`super::media::Strategy`]):
+//! files of 4 KiB and more are overwritten with large unbuffered writes aligned to the sector size
+//! (progress then shows what really reached the disk), several files at once on SSDs and NVMe
+//! drives, one at a time on hard disks.
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -19,11 +21,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use super::io::{OverwriteFile, PatternStream};
+use super::media::{self, MediaInfo, Strategy};
 use super::method::{Method, Pattern};
 use super::progress::Progress;
 use super::rng::Rng;
 
 pub const BUF_SIZE: usize = 4 * 1024 * 1024;
+/// Files from this size on are written unbuffered with a helper thread making the random data.
+/// Smaller ones are faster through the cache (still flushed to the disk after every pass): the
+/// thread and the aligned buffers would cost more than they save.
+pub const DIRECT_MIN: u64 = 1024 * 1024;
 const SLACK_ALIGN: u64 = 4096;
 const RENAMES: usize = 3;
 
@@ -57,6 +65,9 @@ pub struct Outcome {
     pub failures: Vec<Failure>,
     pub cancelled: bool,
     pub elapsed: Duration,
+    /// The drive the files were on and how they were written.
+    pub media: Option<MediaInfo>,
+    pub strategy: Option<Strategy>,
 }
 
 /// Everything found under the selected paths.
@@ -164,7 +175,10 @@ pub fn protected_reason(path: &Path, protected: &[PathBuf]) -> Option<String> {
         }
     }
     let mut system: Vec<String> = if cfg!(windows) {
-        ["c:/windows", "c:/program files", "c:/program files (x86)", "c:/programdata", "c:/users"].map(String::from).to_vec()
+        // Windows isn't always on C:. The real folders come from the environment below; these are
+        // the same names on the drive Windows runs from, in case a variable is missing.
+        let sys = norm(&media::system_mount());
+        ["windows", "program files", "program files (x86)", "programdata", "users"].map(|f| format!("{sys}/{f}")).to_vec()
     } else if cfg!(target_os = "macos") {
         ["/system", "/library", "/applications", "/users", "/bin", "/sbin", "/usr", "/private", "/etc", "/var", "/opt"].map(String::from).to_vec()
     } else {
@@ -172,7 +186,7 @@ pub fn protected_reason(path: &Path, protected: &[PathBuf]) -> Option<String> {
             .map(String::from)
             .to_vec()
     };
-    // Windows isn't always on C: — take the real folders from the environment as well.
+    // The real folders, from the environment.
     let mut windows_dir = None;
     if cfg!(windows) {
         for var in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData"] {
@@ -193,7 +207,8 @@ pub fn protected_reason(path: &Path, protected: &[PathBuf]) -> Option<String> {
         return Some("This is a system folder; erasing it would break your computer.".into());
     }
     // Nothing inside the Windows folder is the user's to shred (System32, WinSxS, drivers…).
-    for w in windows_dir.iter().chain(std::iter::once(&"c:/windows".to_string())).filter(|_| cfg!(windows)) {
+    let fallback_windows = format!("{}/windows", norm(&media::system_mount()));
+    for w in windows_dir.iter().chain(std::iter::once(&fallback_windows)).filter(|_| cfg!(windows)) {
         if c.starts_with(&format!("{w}/")) {
             return Some("This is inside the Windows folder; erasing it would break your computer.".into());
         }
@@ -289,6 +304,26 @@ pub(crate) fn scramble_name(path: &Path, rng: &mut Rng) -> PathBuf {
     cur
 }
 
+/// Overwrite the first `len` bytes of an open file with one pass, in big aligned pieces, from a
+/// stream made on a helper thread (random data) or one repeated buffer (byte patterns). Random
+/// data comes in whole `BUF_SIZE` pieces, the same way [`verify_pattern`] regenerates it.
+pub(crate) fn write_stream(f: &mut OverwriteFile, len: u64, pattern: Pattern, seed: u64, align: usize, prog: &Progress) -> std::io::Result<()> {
+    f.rewind()?;
+    let chunk = BUF_SIZE.max(align);
+    let mut stream = PatternStream::new(pattern, seed, chunk, align);
+    let mut left = len;
+    while left > 0 {
+        if prog.cancelled() {
+            return Err(std::io::Error::new(std::io::ErrorKind::Interrupted, "cancelled"));
+        }
+        let n = left.min(chunk as u64) as usize;
+        f.write_all(stream.next(n))?;
+        prog.add_bytes(n as u64);
+        left -= n as u64;
+    }
+    f.sync()
+}
+
 struct Worker {
     buf: Vec<u8>,
     expect: Vec<u8>,
@@ -300,20 +335,34 @@ impl Worker {
         Self { buf: vec![0; BUF_SIZE], expect: if verify { vec![0; BUF_SIZE] } else { Vec::new() }, rng: Rng::seeded(Rng::fresh_seed()) }
     }
 
-    fn erase_file(&mut self, path: &Path, len: u64, opts: &EraseOptions, prog: &Progress) -> std::io::Result<()> {
+    fn erase_file(&mut self, path: &Path, len: u64, opts: &EraseOptions, strategy: &Strategy, prog: &Progress) -> std::io::Result<()> {
         make_writable(path);
         let span = span(len);
         {
-            let mut f = OpenOptions::new().read(opts.verify).write(true).open(path)?;
             let passes = opts.method.passes();
             let mut last = (Pattern::Random, 0u64);
-            for pattern in passes {
-                let seed = self.rng.next_u64();
-                write_pattern(&mut f, span, pattern, seed, &mut self.buf, prog)?;
-                last = (pattern, seed);
-            }
+            // Small files (they may live inside the file table) are overwritten exactly, buffered.
+            let big = strategy.direct_io && span >= DIRECT_MIN.max(strategy.align as u64) && BUF_SIZE.is_multiple_of(strategy.align);
+            let f = if big {
+                let mut of = OverwriteFile::open(path, false, true, strategy.align)?;
+                for pattern in passes {
+                    let seed = self.rng.next_u64();
+                    write_stream(&mut of, span, pattern, seed, strategy.align, prog)?;
+                    last = (pattern, seed);
+                }
+                of.into_file()?
+            } else {
+                let mut f = OpenOptions::new().write(true).open(path)?;
+                for pattern in passes {
+                    let seed = self.rng.next_u64();
+                    write_pattern(&mut f, span, pattern, seed, &mut self.buf, prog)?;
+                    last = (pattern, seed);
+                }
+                f
+            };
             if opts.verify && span > 0 {
-                verify_pattern(&mut f, span, last.0, last.1, &mut self.buf, &mut self.expect, prog)?;
+                let mut r = File::open(path)?;
+                verify_pattern(&mut r, span, last.0, last.1, &mut self.buf, &mut self.expect, prog)?;
             }
             f.set_len(0)?;
             f.sync_all()?;
@@ -337,12 +386,19 @@ pub fn erase(scan: Scan, opts: &EraseOptions, prog: &Progress) -> Outcome {
     prog.passes.store(opts.method.pass_count(), Ordering::Relaxed);
     prog.set_phase(format!("Overwriting with {}", opts.method.name()));
 
+    // How to write depends on the drive (the first item's; a selection rarely spans drives).
+    let media = scan.files.first().map(|(p, _)| media::detect(p.parent().unwrap_or(p)));
+    let strategy = Strategy::for_media(media.as_ref().unwrap_or(&MediaInfo::default()), opts.threads);
+    if let Some(m) = &media {
+        prog.set_phase(format!("Overwriting with {} · {}", opts.method.name(), m.kind.label()));
+    }
     let failures = Mutex::new(scan.failures);
     let next = AtomicUsize::new(0);
     let erased = AtomicUsize::new(0);
     let erased_bytes = std::sync::atomic::AtomicU64::new(0);
     let files = Arc::new(scan.files);
-    let threads = opts.threads.clamp(1, 16).min(files.len().max(1));
+    let threads = strategy.threads.min(files.len().max(1));
+    let strategy_ref = &strategy;
 
     std::thread::scope(|s| {
         for _ in 0..threads {
@@ -355,7 +411,7 @@ pub fn erase(scan: Scan, opts: &EraseOptions, prog: &Progress) -> Outcome {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some((path, len)) = files.get(i) else { break };
                     prog.set_current(path.display().to_string());
-                    match w.erase_file(path, *len, opts, prog) {
+                    match w.erase_file(path, *len, opts, strategy_ref, prog) {
                         Ok(()) => {
                             erased.fetch_add(1, Ordering::Relaxed);
                             erased_bytes.fetch_add(*len, Ordering::Relaxed);
@@ -373,6 +429,8 @@ pub fn erase(scan: Scan, opts: &EraseOptions, prog: &Progress) -> Outcome {
         files: erased.load(Ordering::Relaxed) as u64,
         bytes: erased_bytes.load(Ordering::Relaxed),
         failures: failures.into_inner().unwrap(),
+        media,
+        strategy: Some(strategy.clone()),
         ..Default::default()
     };
     if prog.cancelled() {
@@ -447,6 +505,83 @@ mod tests {
         assert!(!root.exists(), "the whole tree is gone");
         assert_eq!(std::fs::read(&outside).unwrap(), b"keep me", "link targets are never touched");
         assert_eq!(prog.bytes_done.load(Ordering::Relaxed), prog.bytes_total.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn large_files_go_unbuffered_and_verify_across_pieces() {
+        // 9 MB + a tail: several BUF_SIZE pieces, the unbuffered path, and a buffered tail.
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("large.bin");
+        std::fs::write(&f, vec![0x5Au8; 9 * 1024 * 1024 + 4097]).unwrap();
+        let scan = scan(std::slice::from_ref(&f));
+        let prog = Progress::default();
+        let out = erase(scan, &EraseOptions { method: Method::Dod3, verify: true, rename: false, threads: 1 }, &prog);
+        assert!(out.failures.is_empty(), "{:?}", out.failures);
+        assert_eq!(out.files, 1);
+        assert!(!f.exists());
+        assert_eq!(prog.bytes_done.load(Ordering::Relaxed), prog.bytes_total.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn stream_writes_what_verify_expects() {
+        // The pieces the writer makes must be the ones verify regenerates, for every pattern.
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("x.bin");
+        let len = (BUF_SIZE * 2 + 8192) as u64;
+        std::fs::write(&f, vec![1u8; len as usize]).unwrap();
+        let prog = Progress::default();
+        for pattern in [Pattern::Random, Pattern::Byte(0xFF)] {
+            let mut of = OverwriteFile::open(&f, false, true, 4096).unwrap();
+            write_stream(&mut of, len, pattern, 99, 4096, &prog).unwrap();
+            drop(of);
+            let mut r = File::open(&f).unwrap();
+            let (mut buf, mut expect) = (vec![0u8; BUF_SIZE], vec![0u8; BUF_SIZE]);
+            verify_pattern(&mut r, len, pattern, 99, &mut buf, &mut expect, &prog).unwrap();
+        }
+    }
+
+    /// Not a regular test: `cargo test --release stall -- --ignored --nocapture`. Writes one 2 GB
+    /// pass to a scratch file buffered and unbuffered and reports how long the progress counter
+    /// stood still (the final flush included), which is what the user sees as a "stuck" bar.
+    #[test]
+    #[ignore]
+    fn stall_benchmark() {
+        let d = tempfile::tempdir().unwrap();
+        let len: u64 = 2 << 30;
+        for direct in [false, true] {
+            let f = d.path().join(format!("stall-{direct}.bin"));
+            std::fs::write(&f, b"").unwrap();
+            let prog = Progress::default();
+            let done = std::sync::atomic::AtomicBool::new(false);
+            let (worst, total) = std::thread::scope(|s| {
+                let watcher = s.spawn(|| {
+                    let (mut last, mut since, mut worst) = (0u64, Instant::now(), Duration::ZERO);
+                    while !done.load(Ordering::Relaxed) {
+                        std::thread::sleep(Duration::from_millis(10));
+                        let now = prog.bytes_done.load(Ordering::Relaxed);
+                        if now != last {
+                            (last, since) = (now, Instant::now());
+                        }
+                        worst = worst.max(since.elapsed());
+                    }
+                    worst
+                });
+                let t = Instant::now();
+                if direct {
+                    let mut of = OverwriteFile::open(&f, false, true, 4096).unwrap();
+                    write_stream(&mut of, len, Pattern::Random, 1, 4096, &prog).unwrap();
+                } else {
+                    let mut file = OpenOptions::new().write(true).open(&f).unwrap();
+                    let mut buf = vec![0u8; BUF_SIZE];
+                    write_pattern(&mut file, len, Pattern::Random, 1, &mut buf, &prog).unwrap();
+                }
+                let total = t.elapsed();
+                done.store(true, Ordering::Relaxed);
+                (watcher.join().unwrap(), total)
+            });
+            println!("{}: 2 GB in {:.2}s ({:.0} MB/s), longest time without progress {:.2}s", if direct { "unbuffered" } else { "buffered  " }, total.as_secs_f64(), len as f64 / 1e6 / total.as_secs_f64(), worst.as_secs_f64());
+            std::fs::remove_file(&f).unwrap();
+        }
     }
 
     #[test]

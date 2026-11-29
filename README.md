@@ -32,6 +32,9 @@ One file per system. The same file installs the app the first time and updates i
 | :-- | :-- | :-- |
 | 🪟 **Windows 10 / 11** (x64) | [`FastDiskEraser-setup.exe`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-setup.exe) | Asks where to install. No admin rights needed. |
 | 🐧 **Linux** (x64) | [`FastDiskEraser-linux-x64`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-linux-x64) | glibc 2.28+, OpenGL, X11 or Wayland. `chmod +x` and run. |
+
+The Windows and macOS window is drawn with [GPUI](https://www.gpui.rs) and uses the system's own title bar (full-size
+Windows 11 caption buttons with snap layouts); light and dark follow the system. Linux uses an egui window in the same colours.
 | 🍎 **macOS** (Apple Silicon) | [`FastDiskEraser-macos-arm64`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-macos-arm64) | `chmod +x`, then right-click → Open the first time. |
 
 Every release also ships `SHA256SUMS.txt` so you can verify your download.
@@ -40,8 +43,10 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 
 - **Erase files and folders.** Drag them onto the window or pick them. Every byte is overwritten in place, flushed to disk, the name is scrambled several times, then the file is deleted.
 - **Wipe free space** on any drive, so files deleted earlier by any program can't be recovered. Optionally cleans the file table too, where NTFS keeps tiny files that a normal fill never reaches.
-- **Fast.** Random data comes from xoshiro256++ at several GB/s per core, and many files are erased in parallel, so the disk is the only limit.
-- **Safe by default.** Drive roots, system folders, your home folder itself and the app's own folder are refused. Symbolic links and junctions are deleted, never followed. Optional hold-to-confirm.
+- **Knows your drive.** It asks the drive whether it is an NVMe SSD, an SSD or a hard disk and whether TRIM is on, then erases accordingly: one file at a time on hard disks, several at once on SSDs, up to 8 on NVMe, and a re-TRIM of the freed space after a free-space wipe on SSDs.
+- **Fast and honest progress.** Big files and free space are written in large unbuffered, sector-aligned pieces, with random data (xoshiro256++, several GB/s per core) made on a second thread. The bar shows what reached the disk and never freezes while a cache drains.
+- **Safe by default.** Drive roots, system folders, your home folder itself and the app's own folder are refused. Symbolic links and junctions are deleted, never followed. Wiping the free space of the system drive needs an extra confirmation. Optional hold-to-confirm.
+- **Quick to use.** Drop files on the window or the program's icon, paste copied paths, or use the keyboard (Windows and macOS): Ctrl+O files, Ctrl+Shift+O a folder, Ctrl+V copied paths, Ctrl+1…4 pages, Ctrl+Enter erase.
 - **Verify** reads the last pass back and compares it.
 - **History** of past erases: counts, sizes and times only, never file names. Can be turned off.
 - **Command line** for scripting (see below).
@@ -71,7 +76,7 @@ FastDiskEraser/
   FastDiskEraser.exe   the app
   settings.json        preferences
   history.json         past erases (counts and sizes only)
-  window.ron           window size and position
+  window.json          window size and position (window.ron on Linux)
   cache/update/        a downloaded update, until it is installed
   .fde-install         marks the install folder
 ```
@@ -94,11 +99,14 @@ Running a newer setup or binary by hand updates the existing install too.
 ```text
 FastDiskEraser --cli drives
 FastDiskEraser --cli erase [--method M] [--verify] [--no-rename] [--yes] <path>...
-FastDiskEraser --cli wipe-free [--method M] [--no-file-table] [--yes] <drive or folder>
+FastDiskEraser --cli wipe-free [--method M] [--no-file-table] [--allow-system-drive] [--yes] <drive or folder>
 FastDiskEraser --version
+FastDiskEraser <file or folder>...        # opens the window with them on the erase list
 ```
 
-Methods: `random` (default), `zero`, `dod3`, `dod7`, `schneier`. Without `--yes` it asks before erasing.
+Methods: `random` (default), `zero`, `dod3`, `dod7`, `schneier`. Without `--yes` it asks before erasing. `drives` shows
+each drive's type (NVMe SSD, SSD, hard disk), TRIM and the system drive; the system drive's free space is only wiped
+with `--allow-system-drive`.
 
 <details>
 <summary><b>🛠️ For maintainers: building and releases</b></summary>
@@ -108,8 +116,9 @@ Methods: `random` (default), `zero`, `dod3`, `dod7`, `schneier`. Without `--yes`
 Needs a recent stable [Rust](https://rustup.rs).
 
 ```bash
-cargo test --release
+cargo test --release                        # Windows, macOS (GPUI window)
 cargo build --release
+cargo build --release --features egui-ui    # Linux (egui window); also builds the egui window elsewhere
 ```
 
 The program is `target/release/FastDiskEraser(.exe)`. Debug builds never offer to install themselves.
@@ -139,8 +148,9 @@ The setup lands in `dist/`. `assets/make_icons.py` regenerates the icon, banner 
 
 ## 🙏 Credits
 
-Icons by [Phosphor Icons](https://phosphoricons.com) (MIT). Segoe UI on Windows (the system's font); elsewhere Inter by Rasmus Andersson (SIL OFL 1.1, see `assets/fonts`).
-DejaVu Sans Mono (Bitstream Vera license).
+Window: [GPUI](https://www.gpui.rs) by Zed Industries (Apache-2.0) on Windows and macOS, [egui](https://github.com/emilk/egui) on Linux.
+Icons by [Phosphor Icons](https://phosphoricons.com) (MIT, `assets/fonts/Phosphor.ttf`). Segoe UI Variable on Windows and the system font on macOS;
+on Linux Inter by Rasmus Andersson (SIL OFL 1.1, see `assets/fonts`) and DejaVu Sans Mono (Bitstream Vera license).
 
 ---
 

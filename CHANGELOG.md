@@ -4,6 +4,39 @@ All notable changes to Fast Disk Eraser are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fast-disk-eraser/releases).
 
+## [1.4.0] - 2026-11-29
+
+### Added
+- **The erase adapts to the drive.** Fast Disk Eraser asks the drive what it is (NVMe SSD, SSD or hard disk, whether
+  TRIM is on, its sector size; on Windows straight from the drive, no admin rights needed) and erases accordingly:
+  one file at a time on hard disks (parallel writes make the heads jump), up to 4 at once on SSDs and 8 on NVMe
+  drives. The drive list shows the type, TRIM and which drive is the system drive.
+- **Re-TRIM after a free-space wipe** on SSDs with TRIM, so the drive clears the freed blocks right away (needs
+  administrator / root rights; otherwise the system does it on its own schedule, and the result says so).
+- **Advice on flash drives:** on SSDs and USB sticks, methods with more than one pass are marked, because extra passes
+  only add wear there.
+- **Open the app with files** (Send to, dropping files on the program's icon, `FastDiskEraser.exe <path>…`): they go
+  to the erase list. Nothing is erased until you confirm.
+- **Paste path** button and keyboard shortcuts (Windows and macOS): Ctrl+O add files, Ctrl+Shift+O add a folder,
+  Ctrl+V add copied paths, Ctrl+1…4 pages, Ctrl+Enter erase / wipe, Enter confirm, Esc close.
+
+### Changed
+- **A new window on Windows and macOS, built with GPUI** (the engine behind the Zed editor): the system's own title bar
+  with the full-size Windows 11 minimise / maximise / close buttons and snap layouts, light and dark mode following the
+  system, and the colours shared by Akulav's apps (AutoNode, AkulavBox). It uses about half the memory of the old
+  window (working set 158 → 87 MB). Linux keeps the egui window, now in the same colours.
+- **Big files and free space are written around the file cache** (unbuffered, sector-aligned 4 MB writes, the random
+  data made on a second thread). The progress bar shows what really reached the disk and never sits still while the
+  cache drains (longest stall in one 2 GB pass: 3.7 s → 0.03 s), the pass is about 15 % faster, and a free-space wipe no
+  longer pushes every other program's files out of memory.
+- The protected Windows folders are found from the system instead of assuming drive `C:`.
+
+### Security
+- **The system drive needs an extra confirmation** before its free space is wiped (a tick box in the app,
+  `--allow-system-drive` on the command line): while it is full, programs and Windows updates can fail to save.
+- As before, drive roots, system folders, the home folder and the app's own folder
+  are refused, and links are never followed.
+
 ## [1.3.0] - 2026-11-21
 
 ### Changed

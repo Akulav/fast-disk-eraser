@@ -208,6 +208,11 @@ impl EraserApp {
         if app.settings.check_updates && install::running_installed() {
             app.check_updates(false);
         }
+        // Files and folders given on the command line go to the erase list (nothing is erased until confirmed).
+        let given: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).filter(|p| !p.to_string_lossy().starts_with("--") && std::fs::symlink_metadata(p).is_ok()).collect();
+        if !given.is_empty() {
+            app.add_paths(given);
+        }
         app
     }
 
@@ -331,7 +336,8 @@ impl EraserApp {
     }
 
     pub fn start_free_space(&mut self, drive: Drive) {
-        let opts = FreeSpaceOptions { method: self.settings.free_method, clean_file_table: self.settings.clean_file_table };
+        // The confirm dialog spelled out what wiping the system drive means; starting is the consent.
+        let opts = FreeSpaceOptions { method: self.settings.free_method, clean_file_table: self.settings.clean_file_table, allow_system: drive.system };
         let progress = Progress::new();
         progress.set_phase("Preparing");
         let (tx, rx) = unbounded();
@@ -390,13 +396,16 @@ impl EraserApp {
                 } else {
                     "Some items could not be erased. They are probably open in another program or you don't have permission.".into()
                 };
-                let stats = vec![
+                let mut stats = vec![
                     ("Data destroyed".into(), format_bytes(out.bytes)),
                     ("Files".into(), out.files.to_string()),
                     ("Folders".into(), out.folders.to_string()),
                     ("Method".into(), format!("{} · {}×", job.method.name(), job.method.pass_count())),
                     ("Time".into(), format_duration(elapsed)),
                 ];
+                if let Some(m) = &out.media {
+                    stats.push(("Drive".into(), m.kind.label().into()));
+                }
                 let entry = HistoryEntry {
                     when: chrono::Local::now(),
                     kind: JobKind::Files,
@@ -417,6 +426,8 @@ impl EraserApp {
                         let title = if out.cancelled { "Free-space wipe cancelled".to_string() } else { format!("Free space wiped on {drive}") };
                         let subtitle = if out.cancelled {
                             "The temporary fill files were removed; your free space is back.".into()
+                        } else if out.retrimmed == Some(true) {
+                            "Every unused block was overwritten, and the SSD was asked to TRIM the freed space.".into()
                         } else {
                             "Every unused block was overwritten, so files deleted earlier can't be brought back.".into()
                         };
@@ -424,6 +435,7 @@ impl EraserApp {
                             ("Overwritten".into(), format_bytes(out.bytes)),
                             ("Method".into(), format!("{} · {}×", job.method.name(), job.method.pass_count())),
                             ("Time".into(), format_duration(elapsed)),
+                            ("Drive".into(), out.media.kind.label().into()),
                         ];
                         if out.tiny_files > 0 {
                             stats.push(("File-table records".into(), out.tiny_files.to_string()));
@@ -698,10 +710,11 @@ impl EraserApp {
             Confirm::FreeSpace(d) => (
                 format!("Wipe free space on {}?", d.label),
                 format!(
-                    "About {} of free space will be overwritten with {} ({}). Your files stay untouched.\n\nThe drive is completely full while this runs, so other programs may complain about low disk space. Close programs that are writing to it.",
+                    "About {} of free space will be overwritten with {} ({}). Your files stay untouched.\n\nThe drive is completely full while this runs, so other programs may complain about low disk space. Close programs that are writing to it.{}",
                     format_bytes(d.available),
                     self.settings.free_method.name(),
                     plural(self.settings.free_method.pass_count() as u64, "pass"),
+                    if d.system { format!("\n\n{}", freespace::system_drive_warning(&d.mount).unwrap_or_default()) } else { String::new() },
                 ),
                 "Wipe free space".into(),
                 ph::HARD_DRIVES,

@@ -1,13 +1,21 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 //! Fast Disk Eraser — securely erase files, folders and free disk space. Made by Akulav.
+//!
+//! The window is GPUI (`src/gui/`) on Windows and macOS, egui (`src/ui/`, feature `egui-ui`) on Linux.
 
 mod app;
 mod cli;
 mod core;
+#[cfg(not(feature = "egui-ui"))]
+mod gui;
+#[cfg(feature = "egui-ui")]
 mod ui;
 
-fn main() -> eframe::Result<()> {
+#[cfg(all(target_os = "linux", not(feature = "egui-ui")))]
+compile_error!("On Linux, build with `--features egui-ui` (the GPUI window is for Windows and macOS).");
+
+fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--cli") {
         attach_parent_console();
@@ -16,13 +24,23 @@ fn main() -> eframe::Result<()> {
     if args.iter().any(|a| a == "--version") {
         attach_parent_console();
         println!("{} {} - made by {}", app::update::APP_NAME, app::update::CURRENT_VERSION, app::update::AUTHOR);
-        return Ok(());
+        return;
     }
     let startup = match app::install::on_startup(&args) {
-        app::install::Startup::Exit => return Ok(()),
+        app::install::Startup::Exit => return,
         app::install::Startup::Run(info) => info,
     };
+    #[cfg(not(feature = "egui-ui"))]
+    gui::run(startup);
+    #[cfg(feature = "egui-ui")]
+    if let Err(e) = run_egui(startup) {
+        eprintln!("Fast Disk Eraser could not open its window: {e}");
+        std::process::exit(1);
+    }
+}
 
+#[cfg(feature = "egui-ui")]
+fn run_egui(startup: app::install::StartupInfo) -> eframe::Result<()> {
     let icon = image::load_from_memory(include_bytes!("../assets/icon.png")).ok().map(|img| {
         let img = img.to_rgba8();
         egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() }
