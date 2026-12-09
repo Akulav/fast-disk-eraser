@@ -6,7 +6,7 @@
 //!   first run asks for the install folder. Inno remembers it, so running a newer setup later, or
 //!   the in-app update (which starts the setup with `/UPDATE`), installs into the same folder
 //!   without asking.
-//! * **Linux / macOS** — the bare binary. Started from anywhere, it offers to install itself into a
+//! * **Linux** — the bare binary. Started from anywhere, it offers to install itself into a
 //!   folder the user picks; the folder is remembered in `<config dir>/fast-disk-eraser/install-dir`.
 //!   A newer download started later offers to update that folder. In-app updates swap the binary
 //!   in place.
@@ -59,25 +59,9 @@ pub(crate) fn sibling(exe: &Path, suffix: &str) -> PathBuf {
     exe.with_file_name(name)
 }
 
-/// Folder a program belongs to: its own folder, or for `X.app/Contents/MacOS/bin` the folder that
-/// holds `X.app`.
-pub fn root_of_exe(exe: &Path) -> Option<PathBuf> {
-    let dir = exe.parent()?;
-    let bundle = dir
-        .parent()
-        .filter(|_| dir.file_name().is_some_and(|n| n == "MacOS"))
-        .filter(|contents| contents.file_name().is_some_and(|n| n == "Contents"))
-        .and_then(Path::parent)
-        .filter(|b| b.extension().is_some_and(|e| e == "app"));
-    match bundle {
-        Some(b) => b.parent().map(Path::to_path_buf),
-        None => Some(dir.to_path_buf()),
-    }
-}
-
-/// Folder of the running program (see [`root_of_exe`]).
+/// Folder of the running program.
 pub fn program_root() -> Option<PathBuf> {
-    std::env::current_exe().ok().and_then(|e| root_of_exe(&e))
+    std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf))
 }
 
 pub fn is_install_root(dir: &Path) -> bool {
@@ -131,6 +115,7 @@ pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 /// Check a folder typed into the install screen. `~` expands to the home folder.
+#[cfg_attr(all(windows, not(feature = "egui-ui")), allow(dead_code))] // only the egui window installs itself
 pub fn parse_install_dir(text: &str) -> Result<PathBuf, String> {
     let text = text.trim();
     if text.is_empty() {
@@ -158,7 +143,7 @@ pub fn parse_install_dir(text: &str) -> Result<PathBuf, String> {
 // Startup
 // ---------------------------------------------------------------------------------------------
 
-/// Installing offered on Linux/macOS when the binary runs from outside its install folder.
+/// Installing offered on Linux when the binary runs from outside its install folder.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(windows, allow(dead_code))]
 pub enum Offer {
@@ -220,11 +205,12 @@ pub fn on_startup(args: &[String]) -> Startup {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Installing (Linux/macOS) and uninstalling
+// Installing (Linux) and uninstalling
 // ---------------------------------------------------------------------------------------------
 
 /// Install this binary into `root` (or update the copy there), then start it with `args`.
 /// On success the caller must exit. Windows installs with the setup instead.
+#[cfg_attr(all(windows, not(feature = "egui-ui")), allow(dead_code))] // only the egui window installs itself
 pub fn install_and_launch(root: &Path, args: &[&str]) -> Result<()> {
     platform::install_and_launch(root, args)
 }
@@ -307,8 +293,6 @@ pub(crate) fn swap_in(source: &Path, target: &Path) -> Result<()> {
 fn looks_like_executable(bytes: &[u8]) -> bool {
     if cfg!(windows) {
         bytes.starts_with(b"MZ")
-    } else if cfg!(target_os = "macos") {
-        bytes.len() >= 4 && matches!(&bytes[..4], [0xcf, 0xfa, 0xed, 0xfe] | [0xca, 0xfe, 0xba, 0xbe])
     } else {
         bytes.starts_with(b"\x7fELF")
     }
@@ -343,8 +327,8 @@ pub fn download_update(info: &UpdateInfo, on_bytes: &dyn Fn(u64, u64), cancelled
     Ok(staged)
 }
 
-/// Apply a verified download: Windows runs the setup in update mode (same folder), Linux/macOS
-/// swap the binary in place. Either way the app restarts; the caller must exit right away.
+/// Apply a verified download: Windows runs the setup in update mode (same folder), Linux
+/// swaps the binary in place. Either way the app restarts; the caller must exit right away.
 pub fn apply_update(staged: &Path) -> Result<()> {
     platform::apply_update(staged)
 }
@@ -357,17 +341,6 @@ mod tests {
     fn sibling_names() {
         assert_eq!(sibling(Path::new("/x/FastDiskEraser.exe"), ".old"), PathBuf::from("/x/FastDiskEraser.old.exe"));
         assert_eq!(sibling(Path::new("/x/FastDiskEraser"), ".new"), PathBuf::from("/x/FastDiskEraser.new"));
-    }
-
-    #[test]
-    fn program_roots() {
-        let p = |s: &str| PathBuf::from(s);
-        assert_eq!(root_of_exe(&p("/opt/fde/FastDiskEraser")), Some(p("/opt/fde")));
-        assert_eq!(
-            root_of_exe(&p("/Users/a/Applications/Fast Disk Eraser/Fast Disk Eraser.app/Contents/MacOS/FastDiskEraser")),
-            Some(p("/Users/a/Applications/Fast Disk Eraser"))
-        );
-        assert_eq!(root_of_exe(&p("/x/MacOS/FastDiskEraser")), Some(p("/x/MacOS")));
     }
 
     #[test]
@@ -393,8 +366,6 @@ mod tests {
 
         let header: &[u8] = if cfg!(windows) {
             b"MZ\x90\x00"
-        } else if cfg!(target_os = "macos") {
-            &[0xcf, 0xfa, 0xed, 0xfe]
         } else {
             b"\x7fELF"
         };

@@ -32,6 +32,7 @@ pub fn on_installed_start(root: &Path) {
     }
 }
 
+#[cfg_attr(all(windows, not(feature = "egui-ui")), allow(dead_code))] // only the egui window installs itself
 pub fn install_and_launch(_root: &Path, _args: &[&str]) -> Result<()> {
     bail!("on Windows, install with {ASSET_WINDOWS}")
 }

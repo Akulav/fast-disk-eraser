@@ -83,9 +83,6 @@ pub struct Scan {
 
 /// Symlinks and junctions (and other reparse points on Windows) are never followed.
 pub fn is_link(meta: &std::fs::Metadata) -> bool {
-    if meta.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -94,7 +91,7 @@ pub fn is_link(meta: &std::fs::Metadata) -> bool {
             return true;
         }
     }
-    false
+    meta.file_type().is_symlink()
 }
 
 /// Bytes overwritten per pass for a file of `len` bytes. Small files are overwritten exactly
@@ -159,7 +156,7 @@ pub fn protected_reason(path: &Path, protected: &[PathBuf]) -> Option<String> {
     let norm = |p: &Path| -> String {
         let s = p.to_string_lossy().replace('\\', "/");
         let s = s.strip_prefix("//?/").unwrap_or(&s).trim_end_matches('/').to_string();
-        if cfg!(any(windows, target_os = "macos")) {
+        if cfg!(windows) {
             s.to_lowercase()
         } else {
             s
@@ -179,8 +176,6 @@ pub fn protected_reason(path: &Path, protected: &[PathBuf]) -> Option<String> {
         // the same names on the drive Windows runs from, in case a variable is missing.
         let sys = norm(&media::system_mount());
         ["windows", "program files", "program files (x86)", "programdata", "users"].map(|f| format!("{sys}/{f}")).to_vec()
-    } else if cfg!(target_os = "macos") {
-        ["/system", "/library", "/applications", "/users", "/bin", "/sbin", "/usr", "/private", "/etc", "/var", "/opt"].map(String::from).to_vec()
     } else {
         ["/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64", "/opt", "/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/usr", "/var"]
             .map(String::from)

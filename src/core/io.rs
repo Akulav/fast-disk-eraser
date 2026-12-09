@@ -1,7 +1,7 @@
 //! Disk writes for overwriting: large, sector-aligned and unbuffered where the system allows it.
 //!
 //! * **Unbuffered** (`FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH` on Windows, `O_DIRECT` on
-//!   Linux, `F_NOCACHE` on macOS): the data goes to the drive instead of the file cache, so progress
+//!   Linux): the data goes to the drive instead of the file cache, so progress
 //!   shows what really reached the disk. There are no multi-second stalls at the end of every file
 //!   while the cache drains, and a free-space wipe doesn't evict every other program's cached files.
 //! * **Aligned**: unbuffered writes need the buffer address, the file offset and the length to be
@@ -86,15 +86,7 @@ fn open_direct(path: &Path, create: bool) -> std::io::Result<File> {
         o.custom_flags(libc::O_DIRECT);
         o.open(path)
     }
-    #[cfg(target_os = "macos")]
-    {
-        use std::os::unix::io::AsRawFd;
-        let f = o.open(path)?;
-        // SAFETY: valid descriptor; F_NOCACHE only changes caching for this file.
-        unsafe { libc::fcntl(f.as_raw_fd(), libc::F_NOCACHE, 1) };
-        Ok(f)
-    }
-    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         o.open(path)
     }

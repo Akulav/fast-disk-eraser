@@ -6,7 +6,6 @@
 //! | ------------- | ---------------------------- | -------------------------------------------- |
 //! | Windows x64   | `FastDiskEraser-setup.exe`   | running the setup silently in update mode    |
 //! | Linux x64     | `FastDiskEraser-linux-x64`   | swapping the binary in the install folder    |
-//! | macOS arm64   | `FastDiskEraser-macos-arm64` | swapping the binary inside the app bundle    |
 //!
 //! An update is only offered when the release has a checksum for this OS's file. Downloading and
 //! applying is done by [`super::install`].
@@ -24,7 +23,6 @@ pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/Akulav/fast-d
 
 pub const ASSET_WINDOWS: &str = "FastDiskEraser-setup.exe";
 pub const ASSET_LINUX: &str = "FastDiskEraser-linux-x64";
-pub const ASSET_MACOS: &str = "FastDiskEraser-macos-arm64";
 pub const ASSET_SUMS: &str = "SHA256SUMS.txt";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,8 +39,6 @@ pub fn this_os_asset() -> Option<&'static str> {
         Some(ASSET_WINDOWS)
     } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         Some(ASSET_LINUX)
-    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some(ASSET_MACOS)
     } else {
         None
     }
@@ -136,7 +132,7 @@ mod tests {
         let s = format!("{a}  {ASSET_WINDOWS}\n{} *{ASSET_LINUX}\n", "B".repeat(64));
         assert_eq!(find_sum(&s, ASSET_WINDOWS), Some(a));
         assert_eq!(find_sum(&s, ASSET_LINUX), Some("b".repeat(64)));
-        assert_eq!(find_sum(&s, ASSET_MACOS), None);
+        assert_eq!(find_sum(&s, "FastDiskEraser-other"), None);
         assert_eq!(find_sum("zz  x\n", "x"), None);
     }
 

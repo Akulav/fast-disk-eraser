@@ -14,7 +14,6 @@ No telemetry. No ads. No bloat. One file per system that installs and updates it
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black)
-![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000?style=flat-square&logo=apple&logoColor=white)
 ![Rust](https://img.shields.io/badge/made%20with-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
@@ -33,9 +32,8 @@ One file per system. The same file installs the app the first time and updates i
 | 🪟 **Windows 10 / 11** (x64) | [`FastDiskEraser-setup.exe`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-setup.exe) | Asks where to install. No admin rights needed. |
 | 🐧 **Linux** (x64) | [`FastDiskEraser-linux-x64`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-linux-x64) | glibc 2.28+, OpenGL, X11 or Wayland. `chmod +x` and run. |
 
-The Windows and macOS window is drawn with [GPUI](https://www.gpui.rs) and uses the system's own title bar (full-size
+The Windows window is drawn with [GPUI](https://www.gpui.rs) and uses the system's own title bar (full-size
 Windows 11 caption buttons with snap layouts); light and dark follow the system. Linux uses an egui window in the same colours.
-| 🍎 **macOS** (Apple Silicon) | [`FastDiskEraser-macos-arm64`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-macos-arm64) | `chmod +x`, then right-click → Open the first time. |
 
 Every release also ships `SHA256SUMS.txt` so you can verify your download.
 
@@ -46,7 +44,7 @@ Every release also ships `SHA256SUMS.txt` so you can verify your download.
 - **Knows your drive.** It asks the drive whether it is an NVMe SSD, an SSD or a hard disk and whether TRIM is on, then erases accordingly: one file at a time on hard disks, several at once on SSDs, up to 8 on NVMe, and a re-TRIM of the freed space after a free-space wipe on SSDs.
 - **Fast and honest progress.** Big files and free space are written in large unbuffered, sector-aligned pieces, with random data (xoshiro256++, several GB/s per core) made on a second thread. The bar shows what reached the disk and never freezes while a cache drains.
 - **Safe by default.** Drive roots, system folders, your home folder itself and the app's own folder are refused. Symbolic links and junctions are deleted, never followed. Wiping the free space of the system drive needs an extra confirmation. Optional hold-to-confirm.
-- **Quick to use.** Drop files on the window or the program's icon, paste copied paths, or use the keyboard (Windows and macOS): Ctrl+O files, Ctrl+Shift+O a folder, Ctrl+V copied paths, Ctrl+1…4 pages, Ctrl+Enter erase.
+- **Quick to use.** Drop files on the window or the program's icon, paste copied paths, or use the keyboard (Windows): Ctrl+O files, Ctrl+Shift+O a folder, Ctrl+V copied paths, Ctrl+1…4 pages, Ctrl+Enter erase.
 - **Verify** reads the last pass back and compares it.
 - **History** of past erases: counts, sizes and times only, never file names. Can be turned off.
 - **Command line** for scripting (see below).
@@ -90,7 +88,7 @@ Outside that folder there are only the OS's own entries for an installed app (St
 The app checks GitHub for a newer release (can be turned off in Settings). Updating downloads this system's file into `cache/update`, checks its SHA-256 against the release's `SHA256SUMS.txt`, then:
 
 - **Windows:** runs the setup silently in update mode. It installs into the same folder and restarts the app.
-- **Linux / macOS:** swaps the binary in place and restarts.
+- **Linux:** swaps the binary in place and restarts.
 
 Running a newer setup or binary by hand updates the existing install too.
 
@@ -116,7 +114,7 @@ with `--allow-system-drive`.
 Needs a recent stable [Rust](https://rustup.rs).
 
 ```bash
-cargo test --release                        # Windows, macOS (GPUI window)
+cargo test --release                        # Windows (GPUI window)
 cargo build --release
 cargo build --release --features egui-ui    # Linux (egui window); also builds the egui window elsewhere
 ```
@@ -135,9 +133,9 @@ The setup lands in `dist/`. `assets/make_icons.py` regenerates the icon, banner 
 
 1. Bump `version` in `Cargo.toml`.
 2. Push to `main`.
-3. The [build workflow](.github/workflows/build.yml) tests and builds all three systems and, when no release with that
-   version exists yet, tags the commit and publishes the release with exactly three programs,
-   `FastDiskEraser-setup.exe`, `FastDiskEraser-linux-x64` and `FastDiskEraser-macos-arm64`, plus `SHA256SUMS.txt`.
+3. The [build workflow](.github/workflows/build.yml) tests and builds both systems and, when no release with that
+   version exists yet, tags the commit and publishes the release with exactly two programs,
+   `FastDiskEraser-setup.exe` and `FastDiskEraser-linux-x64`, plus `SHA256SUMS.txt`.
 
 </details>
 
@@ -148,8 +146,8 @@ The setup lands in `dist/`. `assets/make_icons.py` regenerates the icon, banner 
 
 ## 🙏 Credits
 
-Window: [GPUI](https://www.gpui.rs) by Zed Industries (Apache-2.0) on Windows and macOS, [egui](https://github.com/emilk/egui) on Linux.
-Icons by [Phosphor Icons](https://phosphoricons.com) (MIT, `assets/fonts/Phosphor.ttf`). Segoe UI Variable on Windows and the system font on macOS;
+Window: [GPUI](https://www.gpui.rs) by Zed Industries (Apache-2.0) on Windows, [egui](https://github.com/emilk/egui) on Linux.
+Icons by [Phosphor Icons](https://phosphoricons.com) (MIT, `assets/fonts/Phosphor.ttf`). Segoe UI Variable on Windows;
 on Linux Inter by Rasmus Andersson (SIL OFL 1.1, see `assets/fonts`) and DejaVu Sans Mono (Bitstream Vera license).
 
 ---

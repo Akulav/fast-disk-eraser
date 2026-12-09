@@ -9,7 +9,7 @@ pub mod method;
 pub mod progress;
 pub mod rng;
 
-/// "1.5 GB" style sizes (decimal units, like the OS file managers on Windows/macOS).
+/// "1.5 GB" style sizes (decimal units, like the Windows file manager).
 pub fn format_bytes(b: u64) -> String {
     const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
     let mut v = b as f64;

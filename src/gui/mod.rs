@@ -1,6 +1,5 @@
-//! The window on Windows and macOS: Zed's GPUI with the system's own title bar, so the minimise,
-//! maximise and close buttons are the full-size Windows 11 ones (with snap layouts) and macOS's
-//! traffic lights. Light or dark like the system, in the tokens shared by Akulav's apps.
+//! The window on Windows: Zed's GPUI with the system's own title bar, so the minimise, maximise
+//! and close buttons are the full-size Windows 11 ones (with snap layouts). Light or dark like the system, in the tokens shared by Akulav's apps.
 
 mod app;
 mod theme;

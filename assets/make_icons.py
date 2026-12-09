@@ -3,7 +3,7 @@
     python assets/make_icons.py
 
 Writes:
-  assets/icon.png        256x256 app icon (window, Linux menu, macOS .app, README)
+  assets/icon.png        256x256 app icon (window, Linux menu, README)
   assets/icon.ico        multi-size Windows icon (exe, installer, uninstaller)
   assets/banner.png      1280x320 README banner
   installer/wizard.png   Inno Setup wizard side image (164x314)

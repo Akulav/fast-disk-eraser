@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Notes for working on **Fast Disk Eraser**, made by Akulav: securely erases files, folders and free disk space.
-Rust; the window is GPUI on Windows/macOS (`src/gui/`) and egui on Linux (`src/ui/`, cargo feature `egui-ui`).
+Rust; the window is GPUI on Windows (`src/gui/`) and egui on Linux (`src/ui/`, cargo feature `egui-ui`).
 One file per OS that installs and updates itself (same model as `akulav-mc-launcher`).
 
 ## Commands
@@ -27,7 +27,7 @@ directly. `run-erase` erases the paths given on the command line at once: only e
   aligned writes, random-data thread), `rng.rs`, `drives.rs`, `progress.rs`
 - `src/app/` — app plumbing: `paths.rs`, `settings.rs`, `net.rs`, `update.rs` (GitHub releases + `SHA256SUMS.txt`),
   `install/` (Windows / Unix self-install)
-- `src/gui/` — GPUI window for Windows/macOS (`app.rs` state, `view.rs` drawing, `theme.rs` tokens + widgets)
+- `src/gui/` — GPUI window for Windows (`app.rs` state, `view.rs` drawing, `theme.rs` tokens + widgets)
 - `src/ui/` — egui window for Linux (`app.rs`, `pages.rs`, `theme.rs`, `widgets.rs`); `src/cli.rs` — CLI flags
 - `installer/fast-disk-eraser.iss` — Inno Setup script. **Never change its AppId.**
 
@@ -41,7 +41,7 @@ directly. `run-erase` erases the paths given on the command line at once: only e
 - Both windows change together: a feature in `src/gui/` usually needs its twin in `src/ui/` (check with the egui-ui clippy).
 - Release asset names are read by installed copies' updater: keep them. Version in `Cargo.toml`; `Cargo.lock` is
   committed.
-- Linux/macOS-only code can't be built on the Windows dev machine: review by hand, let CI check it.
+- Linux-only code can't be built on the Windows dev machine: review by hand, let CI check it.
 
 ## graphify
 

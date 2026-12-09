@@ -31,7 +31,9 @@ fn method_picker(ui: &mut Ui, method: &mut Method) -> bool {
     for m in Method::ALL {
         let badge = if m.pass_count() == 1 { "1 pass".to_string() } else { format!("{} passes", m.pass_count()) };
         let title = if m == Method::Random { format!("{}  ·  recommended", m.name()) } else { m.name().to_string() };
-        if option_row(ui, *method == m, &title, &badge, m.description()).clicked() && *method != m {
+        // Only the chosen method explains itself, so the whole list fits without scrolling.
+        let desc = if *method == m { m.description() } else { "" };
+        if option_row(ui, *method == m, &title, &badge, desc).clicked() && *method != m {
             *method = m;
             changed = true;
         }
@@ -40,13 +42,27 @@ fn method_picker(ui: &mut Ui, method: &mut Method) -> bool {
     changed
 }
 
-fn two_columns(ui: &mut Ui, app: &mut EraserApp, left: fn(&mut EraserApp, &mut Ui), right: fn(&mut EraserApp, &mut Ui)) {
+/// Main content on the left with its notes under it; method and the action card on the right.
+fn two_columns(ui: &mut Ui, app: &mut EraserApp, left: fn(&mut EraserApp, &mut Ui), notes: fn(&mut EraserApp, &mut Ui), right: fn(&mut EraserApp, &mut Ui)) {
     let avail = ui.available_rect_before_wrap();
     let gap = 22.0;
     let side = SIDE_W.min(avail.width() * 0.42);
     let left_rect = Rect::from_min_max(avail.min, pos2(avail.right() - side - gap, avail.bottom()));
     let right_rect = Rect::from_min_max(pos2(avail.right() - side, avail.top()), avail.max);
-    ui.scope_builder(egui::UiBuilder::new().max_rect(left_rect), |ui| left(app, ui));
+    // The notes sit at the bottom of the left column: their height comes from the last frame.
+    let id = ui.id().with("notes_h");
+    let notes_h: f32 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(0.0);
+    let split = (left_rect.bottom() - notes_h - 12.0).max(left_rect.top() + 120.0);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(Rect::from_min_max(left_rect.min, pos2(left_rect.right(), split))), |ui| left(app, ui));
+    let drawn = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(left_rect.left(), split + 12.0), pos2(left_rect.right(), split + 12.0 + 1000.0))), |ui| notes(app, ui))
+        .response
+        .rect
+        .height();
+    if (drawn - notes_h).abs() > 0.5 {
+        ui.ctx().data_mut(|d| d.insert_temp(id, drawn));
+        ui.ctx().request_repaint();
+    }
     ui.scope_builder(egui::UiBuilder::new().max_rect(right_rect), |ui| {
         ScrollArea::vertical().id_salt("side").auto_shrink([false, false]).show(ui, |ui| right(app, ui));
     });
@@ -59,7 +75,7 @@ fn two_columns(ui: &mut Ui, app: &mut EraserApp, left: fn(&mut EraserApp, &mut U
 
 pub fn erase_page(app: &mut EraserApp, ui: &mut Ui) {
     header(ui, "Erase files & folders", "Shred files for good", "Each byte is overwritten, the name is scrambled, then the file is deleted. Nothing is left to recover.");
-    two_columns(ui, app, erase_queue, erase_options);
+    two_columns(ui, app, erase_queue, erase_notes, erase_options);
 }
 
 fn pick_files(app: &mut EraserApp) {
@@ -181,20 +197,20 @@ fn erase_options(app: &mut EraserApp, ui: &mut Ui) {
         }
     });
     ui.add_space(12.0);
-    card(ui, "Options", ph::GEAR_SIX, |ui| {
-        let mut changed = toggle_row(ui, "Verify", "Read the last pass back to make sure the disk really stored it.", &mut app.settings.verify);
-        ui.add_space(4.0);
-        changed |= toggle_row(ui, "Scramble names", "Rename to random names before deleting, so the old name can't be recovered either.", &mut app.settings.rename);
-        if changed {
-            app.settings_changed();
-        }
-    });
-    ui.add_space(12.0);
 
     let bytes: u64 = app.queue.iter().filter_map(|q| q.size.map(|s| s.0)).sum();
     let files: u64 = app.queue.iter().filter_map(|q| q.size.map(|s| s.1)).sum();
     let measuring = app.queue.iter().any(|q| q.size.is_none());
     card(ui, "", "", |ui| {
+        let mut changed = toggle_row(ui, "Verify", "Read the last pass back to check the disk stored it.", &mut app.settings.verify);
+        ui.add_space(4.0);
+        changed |= toggle_row(ui, "Scramble names", "Rename randomly first, so old names can't be recovered.", &mut app.settings.rename);
+        if changed {
+            app.settings_changed();
+        }
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
             stat(ui, "Selected", &if measuring { "…".into() } else { format_bytes(bytes) });
             ui.add_space(18.0);
@@ -209,12 +225,14 @@ fn erase_options(app: &mut EraserApp, ui: &mut Ui) {
             app.confirm = Some(Confirm::Erase);
         }
     });
-    ui.add_space(10.0);
+}
+
+fn erase_notes(_app: &mut EraserApp, ui: &mut Ui) {
     callout(
         ui,
         ph::INFO,
         BLUE,
-        "On SSDs and USB sticks the drive itself decides where data lands, so an overwrite can't be guaranteed to hit every old copy. Erasing still removes the file, and the drive's TRIM clears the blocks. For whole SSDs, full-disk encryption is the safest choice.",
+        "On SSDs and USB sticks the drive picks where data lands, so old copies may survive an overwrite. TRIM clears freed blocks; for a whole SSD, use full-disk encryption.",
     );
 }
 
@@ -233,7 +251,7 @@ fn truncate(s: &str, max: usize) -> String {
 
 pub fn free_space_page(app: &mut EraserApp, ui: &mut Ui) {
     header(ui, "Wipe free space", "Clean up what was deleted before", "Overwrites every unused block of a drive, so files deleted earlier (by any program) can't be recovered. Your files stay untouched.");
-    two_columns(ui, app, drive_list, free_options);
+    two_columns(ui, app, drive_list, free_notes, free_options);
 }
 
 fn drive_list(app: &mut EraserApp, ui: &mut Ui) {
@@ -307,19 +325,14 @@ fn free_options(app: &mut EraserApp, ui: &mut Ui) {
         }
     });
     ui.add_space(12.0);
-    card(ui, "Options", ph::GEAR_SIX, |ui| {
-        if toggle_row(
-            ui,
-            "Clean the file table",
-            "Also overwrite leftovers of small deleted files, which NTFS keeps inside its file table where a normal fill never reaches.",
-            &mut app.settings.clean_file_table,
-        ) {
-            app.settings_changed();
-        }
-    });
-    ui.add_space(12.0);
     let drive = app.selected_drive().cloned();
     card(ui, "", "", |ui| {
+        if toggle_row(ui, "Clean the file table", "Also overwrite small deleted files that NTFS keeps inside its file table.", &mut app.settings.clean_file_table) {
+            app.settings_changed();
+        }
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(8.0);
         if let Some(d) = &drive {
             ui.horizontal(|ui| {
                 stat(ui, "Free space", &format_bytes(d.available));
@@ -339,17 +352,14 @@ fn free_options(app: &mut EraserApp, ui: &mut Ui) {
             }
         }
     });
-    ui.add_space(10.0);
-    if drive.as_ref().is_some_and(|d| d.kind == DriveKind::Ssd) {
-        callout(
-            ui,
-            ph::LIGHTNING,
-            GOLD,
-            "This is an SSD. Its controller hides spare blocks that no program can write to, and TRIM usually wipes deleted blocks on its own. Wiping free space still helps, but one Random pass is plenty; more passes only wear the drive.",
-        );
+}
+
+fn free_notes(app: &mut EraserApp, ui: &mut Ui) {
+    if app.selected_drive().is_some_and(|d| d.kind == DriveKind::Ssd) {
+        callout(ui, ph::LIGHTNING, GOLD, "SSD: spare blocks are out of any program's reach, so one random pass is plenty; more only add wear.");
         ui.add_space(8.0);
     }
-    callout(ui, ph::INFO, BLUE, "Temporary fill files go into a hidden .fde-wipe folder on the drive and are deleted as soon as the wipe finishes or is cancelled. The drive is full in the meantime.");
+    callout(ui, ph::INFO, BLUE, "Fill files go in a hidden .fde-wipe folder and are deleted when the wipe ends or is cancelled; the drive is full meanwhile.");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -621,7 +631,7 @@ pub fn settings_page(app: &mut EraserApp, ui: &mut Ui) {
             });
             if !install::running_installed() {
                 ui.add_space(6.0);
-                callout(ui, ph::INFO, BLUE, "This copy isn't installed, so it can't update itself. Install it with the setup (Windows) or by running the downloaded file (Linux, macOS).");
+                callout(ui, ph::INFO, BLUE, "This copy isn't installed, so it can't update itself. Install it with the setup (Windows) or by running the downloaded file (Linux).");
             }
             ui.add_space(6.0);
             if toggle_row(ui, "Check automatically", "Look for a new version when the app starts and every few hours.", &mut app.settings.check_updates) {

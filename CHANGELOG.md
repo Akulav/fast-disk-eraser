@@ -4,6 +4,18 @@ All notable changes to Fast Disk Eraser are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fast-disk-eraser/releases).
 
+## [1.5.0] - 2026-12-10
+
+### Removed
+- **macOS support.** Releases now ship Windows and Linux only; there is no `FastDiskEraser-macos-arm64` any more and
+  copies installed on a Mac no longer get updates.
+
+### Changed
+- **Erase files and Wipe free space fit on one screen.** The method list shows each method on one line (only the
+  chosen one explains itself), the options sit in the card with the Erase / Wipe button, and the notes moved under the
+  file list or drive list, so the right column no longer scrolls.
+- **Settings tabs** spread across the whole tab bar instead of bunching up on the left.
+
 ## [1.4.0] - 2026-11-29
 
 ### Added

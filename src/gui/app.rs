@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{unbounded, Receiver, Sender};
 use gpui::{Context, FocusHandle, Task, Window};
 
-use crate::app::install::{self, Offer, StartupInfo};
+use crate::app::install::{self, StartupInfo};
 use crate::app::paths::Paths;
 use crate::app::settings::{self, HistoryEntry, JobKind, Settings};
 use crate::app::update::{self, UpdateInfo};
@@ -141,9 +141,6 @@ pub struct Eraser {
     pub show_update_dialog: bool,
     last_update_check: Option<Instant>,
 
-    pub install_offer: Offer,
-    pub install_dir: String,
-    pub install_error: Option<String>,
 
     pub toasts: Vec<Toast>,
     tx: Sender<Msg>,
@@ -162,11 +159,6 @@ impl Eraser {
         let settings = Settings::load(&paths);
         let history = settings::load_history(&paths);
         let (tx, rx) = unbounded();
-        let install_dir = match &startup.offer {
-            Offer::Install { suggested } => suggested.display().to_string(),
-            Offer::Update { root, .. } => root.display().to_string(),
-            Offer::None => String::new(),
-        };
         let drives = drives::list();
         let mut app = Self {
             paths,
@@ -190,9 +182,6 @@ impl Eraser {
             update: UpdateState::None,
             show_update_dialog: false,
             last_update_check: None,
-            install_offer: startup.offer.clone(),
-            install_dir,
-            install_error: None,
             toasts: Vec::new(),
             tx,
             rx,
@@ -821,34 +810,6 @@ impl Eraser {
             }
         }
         changed
-    }
-
-    // -----------------------------------------------------------------------------------------
-    // Install screen (macOS, when started from a download)
-    // -----------------------------------------------------------------------------------------
-
-    pub fn browse_install_dir(&mut self, cx: &mut Context<Self>) {
-        if let Some(dir) = rfd::FileDialog::new().set_title("Install Fast Disk Eraser in…").pick_folder() {
-            self.install_dir = dir.display().to_string();
-            self.install_error = None;
-            cx.notify();
-        }
-    }
-
-    pub fn run_install(&mut self, cx: &mut Context<Self>) {
-        let result = match &self.install_offer {
-            Offer::Install { .. } => install::parse_install_dir(&self.install_dir).and_then(|root| install::install_and_launch(&root, &["--installed"]).map_err(|e| format!("{e:#}"))),
-            Offer::Update { root, installed } => {
-                let from = installed.clone().unwrap_or_default();
-                install::install_and_launch(root, &["--updated-from", &from]).map_err(|e| format!("{e:#}"))
-            }
-            Offer::None => Ok(()),
-        };
-        match result {
-            Ok(()) => cx.quit(),
-            Err(e) => self.install_error = Some(e),
-        }
-        cx.notify();
     }
 }
 

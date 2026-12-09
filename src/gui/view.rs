@@ -13,7 +13,7 @@ use gpui::{
 
 use super::app::{plural, short_path, Confirm, Eraser, Page, Tone, UpdateState, HOLD_FOR, TOAST_LIFE};
 use super::theme::*;
-use crate::app::install::{self, Offer};
+use crate::app::install;
 use crate::app::settings::JobKind;
 use crate::app::update;
 use crate::core::media::{MediaKind, Strategy};
@@ -135,7 +135,7 @@ fn toggle_row(t: &Theme, id: &'static str, title: &str, text: &str, on: bool) ->
         .flex()
         .items_center()
         .gap(px(14.))
-        .py(px(6.))
+        .py(px(3.))
         .cursor_pointer()
         .child(
             div()
@@ -168,10 +168,6 @@ impl Render for Eraser {
             .text_size(px(14.))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::on_key));
-
-        if self.install_offer != Offer::None {
-            return root.child(self.install_screen(&t, cx)).child(self.toasts_view(&t)).into_any_element();
-        }
 
         let job_here = self.job.as_ref().is_some_and(|j| matches!((j.kind, self.page), (JobKind::Files, Page::Erase) | (JobKind::FreeSpace, Page::FreeSpace)));
         let result_here = self.result.as_ref().is_some_and(|r| matches!((r.kind, self.page), (JobKind::Files, Page::Erase) | (JobKind::FreeSpace, Page::FreeSpace)));
@@ -386,48 +382,54 @@ impl Eraser {
         let rows = Method::ALL.into_iter().enumerate().map(|(i, m)| {
             let selected = current == m;
             let passes = if m.pass_count() == 1 { "1 pass".to_string() } else { format!("{} passes", m.pass_count()) };
-            let title = if m == Method::Random { format!("{}  ·  recommended", m.name()) } else { m.name().to_string() };
             let worn = flash && m.pass_count() > 1;
             div()
                 .id(("method", i + if free { 100 } else { 0 }))
                 .flex()
-                .gap(px(12.))
-                .p(px(10.))
+                .flex_col()
+                .gap(px(3.))
+                .px(px(10.))
+                .py(px(6.))
                 .rounded(px(R_SM))
                 .cursor_pointer()
                 .when(selected, |d| d.bg(alpha(t.accent, 0.1)).border_1().border_color(alpha(t.accent, 0.45)))
                 .when(!selected, |d| d.border_1().border_color(gpui::transparent_black()).hover(|s| s.bg(t.surface2)))
                 .child(
                     div()
-                        .mt(px(2.))
-                        .size(px(18.))
-                        .flex_shrink_0()
-                        .rounded(px(9.))
-                        .border_2()
-                        .border_color(if selected { t.accent } else { t.line_strong })
                         .flex()
                         .items_center()
-                        .justify_center()
-                        .when(selected, |d| d.child(div().size(px(8.)).rounded(px(4.)).bg(t.accent))),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w(px(0.))
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.))
+                        .gap(px(10.))
                         .child(
                             div()
+                                .size(px(16.))
+                                .flex_shrink_0()
+                                .rounded(px(8.))
+                                .border_2()
+                                .border_color(if selected { t.accent } else { t.line_strong })
                                 .flex()
                                 .items_center()
-                                .gap(px(8.))
-                                .child(div().flex_1().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(title))
-                                .child(div().text_size(px(11.5)).text_color(if worn { t.warn } else { t.text3 }).child(passes)),
+                                .justify_center()
+                                .when(selected, |d| d.child(div().size(px(6.)).rounded(px(3.)).bg(t.accent))),
                         )
-                        .child(div().text_size(px(12.)).text_color(t.text3).child(s(m.description())))
-                        .when(worn && selected, |d| d.child(div().text_size(px(12.)).text_color(t.warn).child("On this SSD the extra passes only add wear; one random pass erases just as well."))),
+                        .child(div().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(m.name()))
+                        .when(m == Method::Random, |d| {
+                            d.child(div().px(px(6.)).rounded(px(5.)).bg(alpha(t.accent, 0.15)).text_size(px(10.5)).font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child("recommended"))
+                        })
+                        .child(div().flex_1())
+                        .child(div().text_size(px(11.5)).text_color(if worn { t.warn } else { t.text3 }).child(passes)),
                 )
+                // Only the chosen method explains itself, so the whole list fits without scrolling.
+                .when(selected, |d| {
+                    d.child(
+                        div()
+                            .pl(px(26.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .child(div().text_size(px(12.)).text_color(t.text3).child(s(m.description())))
+                            .when(worn, |d| d.child(div().text_size(px(12.)).text_color(t.warn).child("On this SSD extra passes only add wear; one random pass erases just as well."))),
+                    )
+                })
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     if free {
                         this.settings.free_method = m;
@@ -441,13 +443,23 @@ impl Eraser {
         card(t).child(card_title(t, ph::SLIDERS, "Method")).child(div().flex().flex_col().gap(px(2.)).children(rows))
     }
 
-    fn two_columns(&self, left: impl IntoElement, right: impl IntoElement) -> Div {
+    /// Main content on the left with its notes under it; method and the action card on the right.
+    fn two_columns(&self, left: impl IntoElement, notes: Vec<Div>, right: impl IntoElement) -> Div {
         div()
             .flex_1()
             .min_h(px(0.))
             .flex()
             .gap(px(22.))
-            .child(div().flex_1().min_w(px(0.)).h_full().flex().flex_col().child(left))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .child(left)
+                    .when(!notes.is_empty(), |d| d.child(div().flex_shrink_0().mt(px(12.)).flex().flex_col().gap(px(8.)).children(notes))),
+            )
             .child(div().id("side").w(px(400.)).flex_shrink_0().h_full().overflow_y_scroll().child(div().flex().flex_col().gap(px(12.)).pb(px(8.)).child(right)))
     }
 
@@ -567,22 +579,20 @@ impl Eraser {
         let n = self.queue.len();
         let dots = || "…".to_string();
 
-        let options = card(t)
-            .child(card_title(t, ph::GEAR_SIX, "Options"))
-            .child(toggle_row(t, "verify", "Verify", "Read the last pass back to make sure the disk really stored it.", self.settings.verify).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+        let summary = card(t)
+            .child(toggle_row(t, "verify", "Verify", "Read the last pass back to check the disk stored it.", self.settings.verify).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                 this.settings.verify = !this.settings.verify;
                 this.save_settings();
                 cx.notify();
             })))
-            .child(toggle_row(t, "rename", "Scramble names", "Rename to random names before deleting, so the old name can't be recovered either.", self.settings.rename).on_click(cx.listener(
+            .child(toggle_row(t, "rename", "Scramble names", "Rename randomly first, so old names can't be recovered.", self.settings.rename).on_click(cx.listener(
                 |this, _: &ClickEvent, _, cx| {
                     this.settings.rename = !this.settings.rename;
                     this.save_settings();
                     cx.notify();
                 },
-            )));
-
-        let summary = card(t)
+            )))
+            .child(rule(t))
             .child(
                 div()
                     .flex()
@@ -594,7 +604,7 @@ impl Eraser {
             .child(
                 primary(t, "erase", (n > 0).then_some(ph::LIGHTNING), if n == 0 { "Add something to erase".into() } else { format!("Erase {}", plural(n as u64, "item")) }, n > 0)
                     .w_full()
-                    .h(px(46.))
+                    .h(px(42.))
                     .when(n > 0, |d| d.bg(gpui::linear_gradient(135., gpui::linear_color_stop(t.brand_a, 0.), gpui::linear_color_stop(t.brand_b, 1.))))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         if !this.queue.is_empty() {
@@ -603,10 +613,18 @@ impl Eraser {
                     })),
             );
 
-        let drive_note = match (&self.queue_media, &strategy) {
-            (Some((_, m)), Some(st)) => Some(callout(t, if m.kind == MediaKind::Hdd { ph::HARD_DRIVE } else { ph::LIGHTNING }, t.accent, format!("{} {}", st.note, threads_text(st)))),
-            _ => None,
-        };
+        let mut notes = Vec::new();
+        if let (Some((_, m)), Some(st)) = (&self.queue_media, &strategy) {
+            notes.push(callout(t, if m.kind == MediaKind::Hdd { ph::HARD_DRIVE } else { ph::LIGHTNING }, t.accent, format!("{} {}", st.note, threads_text(st))));
+        }
+        if !self.queue_media.as_ref().is_some_and(|(_, m)| m.kind == MediaKind::Hdd) {
+            notes.push(callout(
+                t,
+                ph::INFO,
+                t.accent,
+                "On SSDs and USB sticks the drive picks where data lands, so old copies may survive an overwrite. TRIM clears freed blocks; for a whole SSD, use full-disk encryption.".into(),
+            ));
+        }
 
         div()
             .flex_1()
@@ -616,20 +634,8 @@ impl Eraser {
             .child(header(t, "Erase files & folders", "Shred files for good", "Each byte is overwritten, the name is scrambled, then the file is deleted. Nothing is left to recover."))
             .child(self.two_columns(
                 div().flex_1().min_h(px(0.)).flex().flex_col().child(toolbar).child(list),
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(12.))
-                    .child(self.method_card(t, false, flash, cx))
-                    .child(options)
-                    .child(summary)
-                    .children(drive_note)
-                    .child(callout(
-                        t,
-                        ph::INFO,
-                        t.accent,
-                        "On SSDs and USB sticks the drive itself decides where data lands, so an overwrite can't be guaranteed to hit every old copy. Erasing still removes the file, and TRIM clears the blocks. For whole SSDs, full-disk encryption is the safest choice.".into(),
-                    )),
+                notes,
+                div().flex().flex_col().gap(px(10.)).child(self.method_card(t, false, flash, cx)).child(summary),
             ))
     }
 
@@ -720,15 +726,17 @@ impl Eraser {
         let drive = self.selected_drive().cloned();
         let flash = drive.as_ref().is_some_and(|d| d.media.kind.is_flash() || d.media.removable_bus);
         let enabled = drive.as_ref().is_some_and(|d| !d.read_only && d.available > 0);
-        let options = card(t).child(card_title(t, ph::GEAR_SIX, "Options")).child(
-            toggle_row(t, "mft", "Clean the file table", "Also overwrite leftovers of small deleted files, which NTFS keeps inside its file table where a normal fill never reaches.", self.settings.clean_file_table)
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.settings.clean_file_table = !this.settings.clean_file_table;
-                    this.save_settings();
-                    cx.notify();
-                })),
-        );
         let summary = card(t)
+            .child(
+                toggle_row(t, "mft", "Clean the file table", "Also overwrite small deleted files that NTFS keeps inside its file table.", self.settings.clean_file_table).on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        this.settings.clean_file_table = !this.settings.clean_file_table;
+                        this.save_settings();
+                        cx.notify();
+                    },
+                )),
+            )
+            .child(rule(t))
             .when_some(drive.as_ref(), |c, d| {
                 c.child(
                     div()
@@ -745,7 +753,7 @@ impl Eraser {
                     None => "Choose a drive".into(),
                 }, enabled)
                 .w_full()
-                .h(px(46.))
+                .h(px(42.))
                 .when(enabled, |d| d.bg(gpui::linear_gradient(135., gpui::linear_color_stop(t.brand_a, 0.), gpui::linear_color_stop(t.brand_b, 1.))))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     if let Some(d) = this.selected_drive().cloned().filter(|d| !d.read_only && d.available > 0) {
@@ -757,18 +765,18 @@ impl Eraser {
         let right = div()
             .flex()
             .flex_col()
-            .gap(px(12.))
+            .gap(px(10.))
             .child(self.method_card(t, true, flash, cx))
-            .child(options)
             .child(summary)
             .when(drive.as_ref().is_some_and(|d| d.system), |c| {
-                c.child(callout(t, ph::SHIELD_WARNING, t.warn, "This is your system drive. You can wipe its free space, but you'll be asked to confirm it separately, because programs may fail to save while it is full.".into()))
-            })
-            .when_some(strategy.filter(|_| flash), |c, st| {
-                let trim = if st.retrim { " Afterwards the drive is asked to TRIM the freed space." } else { "" };
-                c.child(callout(t, ph::LIGHTNING, t.accent, format!("This is a flash drive: its controller keeps spare blocks no program can reach, and TRIM wipes deleted blocks on its own. One random pass is plenty; more passes only wear it.{trim}")))
-            })
-            .child(callout(t, ph::INFO, t.accent, "Temporary fill files go into a hidden .fde-wipe folder on the drive and are deleted as soon as the wipe finishes or is cancelled. The drive is full in the meantime.".into()));
+                c.child(callout(t, ph::SHIELD_WARNING, t.warn, "Your system drive: you'll confirm separately, as programs may fail to save while it is full.".into()))
+            });
+        let mut notes = Vec::new();
+        if let Some(st) = strategy.filter(|_| flash) {
+            let trim = if st.retrim { " TRIM runs afterwards." } else { "" };
+            notes.push(callout(t, ph::LIGHTNING, t.accent, format!("Flash drive: spare blocks are out of any program's reach, so one random pass is plenty; more only add wear.{trim}")));
+        }
+        notes.push(callout(t, ph::INFO, t.accent, "Fill files go in a hidden .fde-wipe folder and are deleted when the wipe ends or is cancelled; the drive is full meanwhile.".into()));
 
         div()
             .flex_1()
@@ -776,7 +784,7 @@ impl Eraser {
             .flex()
             .flex_col()
             .child(header(t, "Wipe free space", "Clean up what was deleted before", "Overwrites every unused block of a drive, so files deleted earlier (by any program) can't be recovered. Your files stay untouched."))
-            .child(self.two_columns(left, right))
+            .child(self.two_columns(left, notes, right))
     }
 
     // -----------------------------------------------------------------------------------------
@@ -999,8 +1007,10 @@ impl Eraser {
             let active = self.settings_tab == i;
             div()
                 .id(("tab", i))
+                .flex_1()
                 .flex()
                 .items_center()
+                .justify_center()
                 .gap(px(7.))
                 .h(px(34.))
                 .px(px(14.))
@@ -1109,7 +1119,7 @@ impl Eraser {
                             .child(action),
                     )
                     .when(!install::running_installed(), |c| {
-                        c.child(callout(t, ph::INFO, t.accent, "This copy isn't installed, so it can't update itself. Install it with the Windows setup, or on macOS and Linux by running the downloaded file.".into()))
+                        c.child(callout(t, ph::INFO, t.accent, "This copy isn't installed, so it can't update itself. Install it with the setup.".into()))
                     })
                     .child(toggle_row(t, "auto-update", "Check automatically", "Look for a new version when the app starts and every few hours.", self.settings.check_updates).on_click(cx.listener(
                         |this, _: &ClickEvent, _, cx| {
@@ -1121,7 +1131,7 @@ impl Eraser {
             }
             2 => card(t)
                 .child(card_title(t, ph::FOLDER_OPEN, "Storage"))
-                .child(div().text_size(px(12.5)).text_color(t.text2).child("Everything the app saves stays in its own folder: settings, history and downloaded updates. Nothing goes to AppData, ~/Library or the temp folder."))
+                .child(div().text_size(px(12.5)).text_color(t.text2).child("Everything the app saves stays in its own folder: settings, history and downloaded updates. Nothing goes to AppData or the temp folder."))
                 .child(
                     div()
                         .flex()
@@ -1418,63 +1428,6 @@ impl Eraser {
                 .child(icon(toast.glyph, 17., color))
                 .child(div().flex_1().min_w(px(0.)).text_size(px(13.)).child(toast.text.clone()))
         }))
-    }
-
-    fn install_screen(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
-        let updating = matches!(self.install_offer, Offer::Update { .. });
-        let text = match &self.install_offer {
-            Offer::Update { root, installed } => format!(
-                "Fast Disk Eraser {} is installed in {}. Update it to {}? Your settings and history stay where they are.",
-                installed.as_deref().map(|v| format!("version {v}")).unwrap_or_else(|| "an older version".into()),
-                root.display(),
-                update::CURRENT_VERSION
-            ),
-            _ => "Choose a folder. The app and everything it saves (settings, history, updates) go there, and updates keep using it.".into(),
-        };
-        div().size_full().flex().items_center().justify_center().child(
-            card(t)
-                .w(px(540.))
-                .p(px(28.))
-                .gap(px(14.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(14.))
-                        .child(img(app_icon()).size(px(46.)))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .child(div().text_size(px(12.)).text_color(t.text3).child(format!("Version {}  ·  made by {}", update::CURRENT_VERSION, update::AUTHOR)))
-                                .child(div().text_size(px(20.)).font_weight(FontWeight::BOLD).child(if updating { "Update Fast Disk Eraser" } else { "Install Fast Disk Eraser" })),
-                        ),
-                )
-                .child(div().text_size(px(13.5)).text_color(t.text2).child(text))
-                .when(!updating, |c| {
-                    c.child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("Install folder")).child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .child(div().flex_1().min_w(px(0.)).px(px(10.)).py(px(9.)).rounded(px(R_SM)).bg(t.surface2).border_1().border_color(t.line).font_family(MONO).text_size(px(12.5)).truncate().child(self.install_dir.clone()))
-                            .child(ghost(t, "browse", Some(ph::FOLDER_OPEN), "Browse").on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.browse_install_dir(cx)))),
-                    )
-                })
-                .when_some(self.install_error.clone(), |c, e| c.child(div().text_size(px(12.5)).text_color(t.bad).child(e)))
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(8.))
-                        .pt(px(6.))
-                        .child(ghost(t, "just-run", None, "Just run it").h(px(42.)).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.install_offer = Offer::None;
-                            cx.notify();
-                        })))
-                        .child(primary(t, "install", Some(if updating { ph::ARROW_CIRCLE_UP } else { ph::DOWNLOAD_SIMPLE }), if updating { "Update".into() } else { "Install".into() }, true).on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.run_install(cx)))),
-                ),
-        )
     }
 }
 

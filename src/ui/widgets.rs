@@ -173,7 +173,7 @@ pub fn card<R>(ui: &mut Ui, title: &str, icon: &str, add: impl FnOnce(&mut Ui) -
 pub fn option_row(ui: &mut Ui, selected: bool, title: &str, badge: &str, desc: &str) -> Response {
     let width = ui.available_width();
     let desc_galley = ui.painter().layout(desc.to_string(), regular(12.0), MUTED, width - 44.0);
-    let height = 30.0 + desc_galley.size().y;
+    let height = if desc.is_empty() { 34.0 } else { 30.0 + desc_galley.size().y };
     let (rect, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.1);
     let sel = ui.ctx().animate_bool_with_time(resp.id.with("sel"), selected, 0.15);

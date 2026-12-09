@@ -79,10 +79,9 @@ pub fn is_full(e: &std::io::Error) -> bool {
     match e.raw_os_error() {
         // Windows: ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL, ERROR_DISK_QUOTA_EXCEEDED, ERROR_FILE_TOO_LARGE
         Some(39 | 112 | 1295 | 223) if cfg!(windows) => true,
-        // Unix: EFBIG, ENOSPC, EDQUOT (Linux 122, macOS 69)
+        // Unix: EFBIG, ENOSPC, EDQUOT (Linux 122)
         Some(27 | 28) if cfg!(unix) => true,
         Some(122) if cfg!(target_os = "linux") => true,
-        Some(69) if cfg!(target_os = "macos") => true,
         _ => false,
     }
 }

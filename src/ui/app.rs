@@ -862,7 +862,7 @@ impl EraserApp {
     }
 
     // -----------------------------------------------------------------------------------------
-    // Install screen (Linux / macOS, when started from a download)
+    // Install screen (Linux, when started from a download)
     // -----------------------------------------------------------------------------------------
 
     fn install_screen(&mut self, ui: &mut egui::Ui) {
@@ -912,12 +912,9 @@ impl EraserApp {
                                     }
                                 });
                                 ui.add_space(4.0);
-                                let extras = if cfg!(target_os = "macos") {
-                                    "Creates Fast Disk Eraser.app in this folder."
-                                } else {
-                                    "Also adds an app-menu entry, a Desktop shortcut and the fast-disk-eraser command."
-                                };
-                                ui.label(RichText::new(extras).font(regular(12.0)).color(FAINT));
+                                ui.label(
+                                    RichText::new("Also adds an app-menu entry, a Desktop shortcut and the fast-disk-eraser command.").font(regular(12.0)).color(FAINT),
+                                );
                             }
                             Offer::Update { root, installed } => {
                                 let from = installed.as_deref().map(|v| format!("version {v}")).unwrap_or_else(|| "an older version".into());

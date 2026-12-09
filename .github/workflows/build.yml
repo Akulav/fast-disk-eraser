@@ -1,9 +1,8 @@
-# Builds and tests Windows, Linux and macOS on every push and PR.
+# Builds and tests Windows and Linux on every push and PR.
 #
 # Every release ships exactly one file per OS, and that file both installs and updates:
 #   FastDiskEraser-setup.exe     Windows x64 (Inno Setup; asks for the folder once, updates reuse it)
 #   FastDiskEraser-linux-x64     Linux x64 (installs itself into a folder you pick)
-#   FastDiskEraser-macos-arm64   macOS Apple Silicon (installs itself as an .app into a folder you pick)
 # plus SHA256SUMS.txt, which installed copies verify updates against (src/app/update.rs).
 #
 # Releasing is automatic: bump `version` in Cargo.toml and push to main. When no release with that
@@ -117,33 +116,9 @@ jobs:
           path: FastDiskEraser-linux-x64
           if-no-files-found: error
 
-  macos:
-    name: macOS Apple Silicon
-    needs: meta
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-      - name: Test
-        run: cargo test --release
-      - name: Build
-        run: |
-          cargo build --release --target aarch64-apple-darwin
-          cp target/aarch64-apple-darwin/release/FastDiskEraser FastDiskEraser-macos-arm64
-          chmod +x FastDiskEraser-macos-arm64
-          codesign --force -s - FastDiskEraser-macos-arm64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FastDiskEraser-macos-arm64
-          path: FastDiskEraser-macos-arm64
-          if-no-files-found: error
-
   release:
     name: Publish release
-    needs: [meta, windows, linux, macos]
+    needs: [meta, windows, linux]
     if: needs.meta.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -158,8 +133,8 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          chmod +x FastDiskEraser-linux-x64 FastDiskEraser-macos-arm64
-          sha256sum FastDiskEraser-setup.exe FastDiskEraser-linux-x64 FastDiskEraser-macos-arm64 > SHA256SUMS.txt
+          chmod +x FastDiskEraser-linux-x64
+          sha256sum FastDiskEraser-setup.exe FastDiskEraser-linux-x64 > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
             echo "## Fast Disk Eraser $VERSION"
@@ -172,7 +147,6 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| Windows 10/11 (x64) | [FastDiskEraser-setup.exe]($BASE/FastDiskEraser-setup.exe) | Asks where to install (no admin rights). Updates reuse that folder. |"
             echo "| Linux x64 (glibc 2.28+) | [FastDiskEraser-linux-x64]($BASE/FastDiskEraser-linux-x64) | \`chmod +x\` it and run it. It asks where to install. |"
-            echo "| macOS Apple Silicon | [FastDiskEraser-macos-arm64]($BASE/FastDiskEraser-macos-arm64) | \`chmod +x\`, then right-click → Open. It asks where to install. |"
             echo
             echo "The app and everything it saves (settings, history, updates) live only in the folder you choose."
             echo "Installed copies update themselves in one click, verified with SHA-256."
@@ -196,5 +170,4 @@ jobs:
           files: |
             dist/FastDiskEraser-setup.exe
             dist/FastDiskEraser-linux-x64
-            dist/FastDiskEraser-macos-arm64
             dist/SHA256SUMS.txt

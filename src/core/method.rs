@@ -49,8 +49,8 @@ impl Method {
     pub fn description(self) -> &'static str {
         match self {
             Method::Zero => "One pass of zeros. The fastest option.",
-            Method::Random => "One pass of random data. Recommended for almost everyone.",
-            Method::Dod3 => "Zeros, ones, then random data. The classic US DoD standard.",
+            Method::Random => "One pass of random data. Right for almost everyone.",
+            Method::Dod3 => "Zeros, ones, then random. The classic US DoD standard.",
             Method::Dod7 => "The DoD passes twice with random data between them.",
             Method::Schneier7 => "Ones, zeros, then five passes of random data.",
         }

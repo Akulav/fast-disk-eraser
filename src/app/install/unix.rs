@@ -1,8 +1,6 @@
-//! Linux and macOS: the downloaded binary installs itself into a folder the user picks.
-//!
-//! * Linux: `<folder>/FastDiskEraser`, plus an app-menu entry, icon, Desktop shortcut and a
-//!   `fast-disk-eraser` command in `~/.local/bin`.
-//! * macOS: `<folder>/Fast Disk Eraser.app` (ad-hoc signed).
+//! Linux: the downloaded binary installs itself into a folder the user picks:
+//! `<folder>/FastDiskEraser`, plus an app-menu entry, icon, Desktop shortcut and a
+//! `fast-disk-eraser` command in `~/.local/bin`.
 //!
 //! The folder is remembered in `<config dir>/fast-disk-eraser/install-dir` so a newer download can
 //! offer to update it; everything the app writes goes into that same folder.
@@ -13,7 +11,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result};
 
-use super::{installed_root, installed_version, is_install_root, same_path, sibling, swap_in, write_marker, Offer, EXE_NAME, NEW_SUFFIX};
+use super::{installed_root, installed_version, same_path, sibling, swap_in, write_marker, Offer, EXE_NAME, NEW_SUFFIX};
 use crate::app::update::{is_newer, CURRENT_VERSION};
 
 fn pointer_file() -> Option<PathBuf> {
@@ -44,20 +42,12 @@ fn forget() {
 
 pub fn default_install_dir() -> PathBuf {
     let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/tmp"));
-    if cfg!(target_os = "macos") {
-        home.join("Applications").join("Fast Disk Eraser")
-    } else {
-        dirs::data_local_dir().unwrap_or_else(|| home.join(".local/share")).join("FastDiskEraser")
-    }
+    dirs::data_local_dir().unwrap_or_else(|| home.join(".local/share")).join("FastDiskEraser")
 }
 
 /// The program inside an install folder.
 pub fn installed_bin(root: &Path) -> PathBuf {
-    if cfg!(target_os = "macos") {
-        macos::bundle(root).join("Contents/MacOS").join(EXE_NAME)
-    } else {
-        root.join(EXE_NAME)
-    }
+    root.join(EXE_NAME)
 }
 
 pub fn startup_offer() -> Offer {
@@ -91,7 +81,6 @@ fn install_to(root: &Path) -> Result<PathBuf> {
     let me = std::env::current_exe()?;
     let bin = installed_bin(root);
     if !same_path(&me, &bin) {
-        std::fs::create_dir_all(bin.parent().unwrap())?;
         let staged = sibling(&bin, NEW_SUFFIX);
         std::fs::copy(&me, &staged).with_context(|| format!("could not copy the app to {}", bin.display()))?;
         std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755))?;
@@ -99,26 +88,13 @@ fn install_to(root: &Path) -> Result<PathBuf> {
     }
     #[cfg(target_os = "linux")]
     linux::integrate(&bin);
-    #[cfg(target_os = "macos")]
-    macos::write_bundle(root)?;
     write_marker(root)?;
     remember(root)?;
     Ok(bin)
 }
 
 fn launch(root: &Path, bin: &Path, args: &[&str]) -> Result<()> {
-    let mut cmd = if cfg!(target_os = "macos") {
-        let mut c = Command::new("/usr/bin/open");
-        c.arg("-n").arg(macos::bundle(root));
-        if !args.is_empty() {
-            c.arg("--args");
-        }
-        c
-    } else {
-        Command::new(bin)
-    };
-    cmd.args(args).current_dir(root);
-    cmd.spawn().map(|_| ()).context("installed, but could not start it")
+    Command::new(bin).args(args).current_dir(root).spawn().map(|_| ()).context("installed, but could not start it")
 }
 
 pub fn install_and_launch(root: &Path, args: &[&str]) -> Result<()> {
@@ -136,11 +112,6 @@ pub fn apply_update(staged: &Path) -> Result<()> {
     let exe = std::env::current_exe()?;
     std::fs::set_permissions(staged, std::fs::Permissions::from_mode(0o755))?;
     swap_in(staged, &exe)?;
-    let root = super::root_of_exe(&exe).context("unknown install folder")?;
-    if cfg!(target_os = "macos") && is_install_root(&root) {
-        macos::sign(&macos::bundle(&root));
-        return launch(&root, &exe, &["--updated-from", CURRENT_VERSION]);
-    }
     Command::new(&exe).args(["--updated-from", CURRENT_VERSION]).spawn().map(|_| ()).context("updated, but could not restart")
 }
 
@@ -149,14 +120,10 @@ pub fn uninstall(delete_data: bool) -> Result<()> {
     let root = installed_root().context("Fast Disk Eraser is not installed")?;
     #[cfg(target_os = "linux")]
     linux::remove_integration();
-    if cfg!(target_os = "macos") {
-        let _ = std::fs::remove_dir_all(macos::bundle(&root));
-    } else {
-        // A running binary can be deleted on Linux; the process keeps its copy until it exits.
-        let bin = installed_bin(&root);
-        for p in [bin.clone(), sibling(&bin, ".old"), sibling(&bin, ".new")] {
-            let _ = std::fs::remove_file(p);
-        }
+    // A running binary can be deleted on Linux; the process keeps its copy until it exits.
+    let bin = installed_bin(&root);
+    for p in [bin.clone(), sibling(&bin, ".old"), sibling(&bin, ".new")] {
+        let _ = std::fs::remove_file(p);
     }
     let _ = std::fs::remove_file(root.join(super::MARKER));
     forget();
@@ -290,84 +257,6 @@ mod linux {
             assert!(e.contains(r#"Exec="/home/a b/\$x/FastDiskEraser""#), "{e}");
             assert!(e.contains("Icon=fast-disk-eraser"));
             assert!(e.starts_with("[Desktop Entry]\n"));
-        }
-    }
-}
-
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod macos {
-    use std::path::{Path, PathBuf};
-
-    use anyhow::Result;
-
-    use crate::app::install::EXE_NAME;
-    use crate::app::update::CURRENT_VERSION;
-
-    static ICON_PNG: &[u8] = include_bytes!("../../../assets/icon.png");
-
-    pub fn bundle(root: &Path) -> PathBuf {
-        root.join("Fast Disk Eraser.app")
-    }
-
-    /// `.icns` holding the 256×256 PNG icon (`ic08`).
-    pub fn icns() -> Vec<u8> {
-        let entry_len = 8 + ICON_PNG.len() as u32;
-        let mut out = Vec::with_capacity(8 + entry_len as usize);
-        out.extend_from_slice(b"icns");
-        out.extend_from_slice(&(8 + entry_len).to_be_bytes());
-        out.extend_from_slice(b"ic08");
-        out.extend_from_slice(&entry_len.to_be_bytes());
-        out.extend_from_slice(ICON_PNG);
-        out
-    }
-
-    fn info_plist() -> String {
-        format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>Fast Disk Eraser</string>
-  <key>CFBundleDisplayName</key><string>Fast Disk Eraser</string>
-  <key>CFBundleIdentifier</key><string>com.akulav.fastdiskeraser</string>
-  <key>CFBundleExecutable</key><string>{EXE_NAME}</string>
-  <key>CFBundleIconFile</key><string>icon</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>{CURRENT_VERSION}</string>
-  <key>CFBundleVersion</key><string>{CURRENT_VERSION}</string>
-  <key>NSHumanReadableCopyright</key><string>Made by Akulav</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-  <key>NSHighResolutionCapable</key><true/>
-</dict>
-</plist>
-"#
-        )
-    }
-
-    pub fn sign(bundle: &Path) {
-        let _ = std::process::Command::new("/usr/bin/codesign").args(["--force", "--deep", "-s", "-"]).arg(bundle).output();
-    }
-
-    /// Info.plist and icon around the binary already copied into `Contents/MacOS`, then sign.
-    pub fn write_bundle(root: &Path) -> Result<()> {
-        let app = bundle(root);
-        std::fs::create_dir_all(app.join("Contents/Resources"))?;
-        std::fs::write(app.join("Contents/Resources/icon.icns"), icns())?;
-        std::fs::write(app.join("Contents/Info.plist"), info_plist())?;
-        sign(&app);
-        Ok(())
-    }
-
-    #[cfg(test)]
-    mod tests {
-        #[test]
-        fn icns_header() {
-            let i = super::icns();
-            assert_eq!(&i[..4], b"icns");
-            assert_eq!(u32::from_be_bytes(i[4..8].try_into().unwrap()) as usize, i.len());
-            assert_eq!(&i[8..12], b"ic08");
-            assert_eq!(&i[16..20], b"\x89PNG");
         }
     }
 }

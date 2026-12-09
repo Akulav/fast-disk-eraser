@@ -1,6 +1,6 @@
 [package]
 name = "fast-disk-eraser"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2021"
 authors = ["Akulav"]
 description = "Fast Disk Eraser - securely erase files, folders and free disk space, made by Akulav"
@@ -15,8 +15,8 @@ path = "src/main.rs"
 
 [features]
 # The egui window. Linux builds use it (`cargo build --features egui-ui`): GPUI's Linux backend needs
-# Vulkan and system libraries that the portable glibc-2.28 build can't carry. Windows and macOS use
-# GPUI (src/gui/); enabling this there too swaps in the egui window (handy to check that code).
+# Vulkan and system libraries that the portable glibc-2.28 build can't carry. Windows uses GPUI
+# (src/gui/); enabling this there too swaps in the egui window (handy to check that code).
 egui-ui = ["dep:eframe", "dep:egui", "dep:egui-phosphor", "dep:image"]
 
 [dependencies]
@@ -55,9 +55,6 @@ tempfile = "3"
 winreg = "0.56.0"
 # Zed's GPUI: a normal window with the system's own title bar (full-size Windows 11 caption buttons, snap layouts).
 gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "windows-manifest"] }
-
-[target."cfg(target_os = \"macos\")".dependencies]
-gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders"] }
 
 [target."cfg(unix)".dependencies]
 libc = "0.2"

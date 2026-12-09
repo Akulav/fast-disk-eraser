@@ -190,3 +190,8 @@ pub fn bar(t: &Theme, frac: f32, height: f32, color: Rgba) -> Div {
         .overflow_hidden()
         .child(div().h_full().rounded(px(height)).bg(color).w(gpui::relative(frac)).when(frac > 0.0, |d| d.min_w(px(height))))
 }
+
+/// Thin horizontal line between parts of a card.
+pub fn rule(t: &Theme) -> Div {
+    div().h(px(1.)).bg(t.line)
+}

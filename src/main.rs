@@ -2,7 +2,7 @@
 
 //! Fast Disk Eraser — securely erase files, folders and free disk space. Made by Akulav.
 //!
-//! The window is GPUI (`src/gui/`) on Windows and macOS, egui (`src/ui/`, feature `egui-ui`) on Linux.
+//! The window is GPUI (`src/gui/`) on Windows, egui (`src/ui/`, feature `egui-ui`) on Linux.
 
 mod app;
 mod cli;
@@ -12,8 +12,11 @@ mod gui;
 #[cfg(feature = "egui-ui")]
 mod ui;
 
+#[cfg(not(any(windows, target_os = "linux")))]
+compile_error!("Fast Disk Eraser builds for Windows and Linux only.");
+
 #[cfg(all(target_os = "linux", not(feature = "egui-ui")))]
-compile_error!("On Linux, build with `--features egui-ui` (the GPUI window is for Windows and macOS).");
+compile_error!("On Linux, build with `--features egui-ui` (the GPUI window is for Windows).");
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

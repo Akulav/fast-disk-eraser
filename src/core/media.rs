@@ -5,7 +5,7 @@
 //!   and its sector sizes.
 //! * **Linux**: `/sys/dev/block/<major>:<minor>` of the file system's device (its parent disk for a
 //!   partition): `queue/rotational`, `queue/discard_max_bytes`, `queue/*_block_size`, `nvme*` names.
-//! * **macOS** and anything unknown: what `sysinfo` reports, TRIM unknown.
+//! * Anything else: what `sysinfo` reports, TRIM unknown.
 //!
 //! [`Strategy`] turns that into how an erase runs: one file at a time on spinning disks (parallel
 //! writes make the heads seek back and forth), several on SSDs and more on NVMe; unbuffered writes
@@ -122,8 +122,7 @@ fn sysinfo_kind(path: &Path) -> MediaKind {
         .unwrap_or(MediaKind::Unknown)
 }
 
-/// The volume the operating system runs from: `%SystemDrive%\` on Windows, `/` elsewhere
-/// (`/System/Volumes/Data` holds the user data on macOS and is the same disk).
+/// The volume the operating system runs from: `%SystemDrive%\` on Windows, `/` elsewhere.
 pub fn system_mount() -> PathBuf {
     #[cfg(windows)]
     {
@@ -160,7 +159,7 @@ pub fn is_system_volume(path: &Path) -> bool {
         use std::os::unix::fs::MetadataExt;
         let dev = |p: &Path| std::fs::metadata(p).map(|m| m.dev()).ok();
         let here = dev(path);
-        here.is_some() && (here == dev(Path::new("/")) || (cfg!(target_os = "macos") && here == dev(Path::new("/System/Volumes/Data"))))
+        here.is_some() && here == dev(Path::new("/"))
     }
 }
 
@@ -401,7 +400,7 @@ mod imp {
 }
 
 // ---------------------------------------------------------------------------------------------
-// macOS and others: sysinfo only (APFS trims freed blocks itself)
+// Other systems: sysinfo only
 // ---------------------------------------------------------------------------------------------
 
 #[cfg(not(any(windows, target_os = "linux")))]

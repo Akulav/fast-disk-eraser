@@ -10,7 +10,7 @@ One Rust program in three layers:
 |---|---|---|
 | **Engine** | `src/core/` | Erasing only. No UI, no network. Used by the window and by `--cli`. |
 | **App** | `src/app/` | Install / update, settings and history, the app folder, update checks |
-| **Window** | `src/gui/` (Windows, macOS) · `src/ui/` (Linux) | GPUI or egui pages; the engine runs on worker threads and reports through shared counters |
+| **Window** | `src/gui/` (Windows) · `src/ui/` (Linux) | GPUI or egui pages; the engine runs on worker threads and reports through shared counters |
 
 ## The engine (`src/core/`)
 
@@ -48,7 +48,7 @@ Before an erase, `media::detect` asks the drive about itself:
   sizes.
 - **Linux:** `/sys/dev/block/<major>:<minor>` of the file system's device (the parent disk for a partition):
   `queue/rotational`, `queue/discard_max_bytes`, `queue/*_block_size`, `nvme*` names.
-- **macOS:** what `sysinfo` reports; APFS trims freed blocks itself.
+- **Anything else:** what `sysinfo` reports, TRIM unknown.
 
 `Strategy::for_media` turns that into how the erase runs:
 
@@ -95,12 +95,12 @@ for a whole SSD use the drive's own secure-erase or full-disk encryption.
 | `paths.rs` | Everything lives in the install folder next to the program |
 | `settings.rs` | `settings.json` (preferences) and `history.json` (finished jobs) |
 | `update.rs`, `net.rs` | Update check and download from GitHub releases, verified against `SHA256SUMS.txt` |
-| `install/` | Inno Setup on Windows (`installer/fast-disk-eraser.iss`); self-install on Linux / macOS |
+| `install/` | Inno Setup on Windows (`installer/fast-disk-eraser.iss`); self-install on Linux |
 
 ## The window
 
-**Windows and macOS: `src/gui/` (GPUI).** A normal window with the system's own title bar (full-size Windows 11
-caption buttons, snap layouts; macOS traffic lights). `app.rs` holds the state and everything that isn't drawing
+**Windows: `src/gui/` (GPUI).** A normal window with the system's own title bar (full-size Windows 11
+caption buttons, snap layouts). `app.rs` holds the state and everything that isn't drawing
 (erase list, jobs on worker threads, updates, settings, toasts); `view.rs` draws the sidebar, pages, job and result
 screens, dialogs and toasts and handles keys and dropped files; `theme.rs` has the shared tokens (light and dark,
 following the system) and small building blocks. Icons are the bundled Phosphor font. A poll loop runs only while

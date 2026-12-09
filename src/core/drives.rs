@@ -54,10 +54,6 @@ fn hidden(mount: &Path, fs: &str) -> bool {
         let skip = ["/proc", "/sys", "/dev", "/snap", "/boot", "/run/user", "/run/snapd", "/var/snap", "/var/lib/docker"];
         return skip.iter().any(|s| m == *s || m.starts_with(&format!("{s}/")));
     }
-    if cfg!(target_os = "macos") {
-        // The sealed system volume and the helper volumes are read-only or not for users.
-        return m == "/" || (m.starts_with("/System/Volumes/") && m != "/System/Volumes/Data") || m.starts_with("/Library/Developer");
-    }
     false
 }
 
@@ -67,9 +63,6 @@ fn display_label(name: &str, mount: &Path) -> String {
         let letter = m.trim_end_matches('\\');
         let name = if name.trim().is_empty() { "Local Disk" } else { name.trim() };
         return format!("{name} ({letter})");
-    }
-    if cfg!(target_os = "macos") && m == "/System/Volumes/Data" {
-        return "Macintosh HD".into();
     }
     if m == "/" {
         return "System (/)".into();
@@ -161,7 +154,7 @@ pub fn fill_locations(drive: &Drive) -> Vec<PathBuf> {
     let mut out = vec![drive.mount.clone()];
     let user_dirs = [dirs::home_dir(), dirs::document_dir(), dirs::download_dir(), dirs::desktop_dir()];
     for d in user_dirs.into_iter().flatten() {
-        // Compared by device, not by path: on macOS /Users lives on /System/Volumes/Data.
+        // Compared by device, not by path: a folder can be reached through another mount.
         if same_volume(&d, &drive.mount) && !out.contains(&d) {
             out.push(d);
         }
