@@ -1,6 +1,6 @@
 [package]
 name = "fast-disk-eraser"
-version = "1.5.0"
+version = "1.5.1"
 edition = "2021"
 authors = ["Akulav"]
 description = "Fast Disk Eraser - securely erase files, folders and free disk space, made by Akulav"
@@ -17,14 +17,14 @@ path = "src/main.rs"
 # The egui window. Linux builds use it (`cargo build --features egui-ui`): GPUI's Linux backend needs
 # Vulkan and system libraries that the portable glibc-2.28 build can't carry. Windows uses GPUI
 # (src/gui/); enabling this there too swaps in the egui window (handy to check that code).
-egui-ui = ["dep:eframe", "dep:egui", "dep:egui-phosphor", "dep:image"]
+egui-ui = ["dep:eframe", "dep:egui", "dep:egui-phosphor", "dep:image", "dep:rfd"]
 
 [dependencies]
 eframe = { version = "0.32", optional = true, default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
 egui = { version = "0.32", optional = true }
 egui-phosphor = { version = "0.10", optional = true }
 image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
-rfd = "0.15"
+rfd = { version = "0.15", optional = true }
 
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "blocking", "json"] }
 serde = { version = "1", features = ["derive"] }

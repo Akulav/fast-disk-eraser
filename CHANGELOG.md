@@ -4,6 +4,13 @@ All notable changes to Fast Disk Eraser are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fast-disk-eraser/releases).
 
+## [1.5.1] - 2026-12-10
+
+### Fixed
+- **Choosing files or folders could crash the app on Windows** (clicking the drop area, Add files, Add folder or
+  Ctrl+O). The picker is now the window's own dialog: it opens without blocking the window and keeps the window
+  locked until it closes.
+
 ## [1.5.0] - 2026-12-10
 
 ### Removed

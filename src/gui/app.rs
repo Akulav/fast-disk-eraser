@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{unbounded, Receiver, Sender};
-use gpui::{Context, FocusHandle, Task, Window};
+use gpui::{Context, FocusHandle, PathPromptOptions, Task, Window};
 
 use crate::app::install::{self, StartupInfo};
 use crate::app::paths::Paths;
@@ -148,6 +148,8 @@ pub struct Eraser {
     quit_after_job: bool,
     poller: Option<Task<()>>,
     pub dragging_files: bool,
+    /// A file or folder picker is open.
+    pub picking: bool,
 }
 
 impl Eraser {
@@ -188,6 +190,7 @@ impl Eraser {
             quit_after_job: false,
             poller: None,
             dragging_files: false,
+            picking: false,
         };
         if let Some(from) = &startup.updated_from {
             app.toast(Tone::Good, super::theme::ph::CHECK_CIRCLE, format!("Updated from {from} to {}", update::CURRENT_VERSION));
@@ -413,15 +416,36 @@ impl Eraser {
     }
 
     pub fn pick_files(&mut self, cx: &mut Context<Self>) {
-        if let Some(files) = rfd::FileDialog::new().set_title("Choose files to erase").pick_files() {
-            self.add_paths(files, cx);
-        }
+        self.pick(false, cx);
     }
 
     pub fn pick_folders(&mut self, cx: &mut Context<Self>) {
-        if let Some(dirs) = rfd::FileDialog::new().set_title("Choose folders to erase").pick_folders() {
-            self.add_paths(dirs, cx);
+        self.pick(true, cx);
+    }
+
+    /// GPUI's own picker: it opens outside the click handler, owned by the window. A blocking dialog
+    /// inside the handler lets the window take clicks and messages meanwhile, which can crash GPUI.
+    fn pick(&mut self, directories: bool, cx: &mut Context<Self>) {
+        if self.picking {
+            return;
         }
+        self.picking = true;
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: !directories,
+            directories,
+            multiple: true,
+            prompt: Some("Add to the list".into()), // the dialog's OK button
+        });
+        cx.spawn(async move |this, cx| {
+            let paths = rx.await.ok().and_then(Result::ok).flatten();
+            let _ = this.update(cx, |app, cx| {
+                app.picking = false;
+                if let Some(paths) = paths {
+                    app.add_paths(paths, cx);
+                }
+            });
+        })
+        .detach();
     }
 
     /// Paths copied as text (one per line, quotes allowed), e.g. "Copy as path" in Explorer.
