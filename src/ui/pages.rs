@@ -355,11 +355,12 @@ fn free_options(app: &mut EraserApp, ui: &mut Ui) {
 }
 
 fn free_notes(app: &mut EraserApp, ui: &mut Ui) {
+    const FILL: &str = "Fill files sit in a hidden .fde-wipe folder until the wipe ends.";
     if app.selected_drive().is_some_and(|d| d.kind == DriveKind::Ssd) {
-        callout(ui, ph::LIGHTNING, GOLD, "SSD: spare blocks are out of any program's reach, so one random pass is plenty; more only add wear.");
-        ui.add_space(8.0);
+        callout(ui, ph::LIGHTNING, GOLD, &format!("Flash drive: spare blocks can't be reached, so one pass is enough. {FILL}"));
+    } else {
+        callout(ui, ph::INFO, BLUE, FILL);
     }
-    callout(ui, ph::INFO, BLUE, "Fill files go in a hidden .fde-wipe folder and are deleted when the wipe ends or is cancelled; the drive is full meanwhile.");
 }
 
 // ---------------------------------------------------------------------------------------------

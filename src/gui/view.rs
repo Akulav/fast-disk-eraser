@@ -771,12 +771,14 @@ impl Eraser {
             .when(drive.as_ref().is_some_and(|d| d.system), |c| {
                 c.child(callout(t, ph::SHIELD_WARNING, t.warn, "Your system drive: you'll confirm separately, as programs may fail to save while it is full.".into()))
             });
-        let mut notes = Vec::new();
-        if let Some(st) = strategy.filter(|_| flash) {
-            let trim = if st.retrim { " TRIM runs afterwards." } else { "" };
-            notes.push(callout(t, ph::LIGHTNING, t.accent, format!("Flash drive: spare blocks are out of any program's reach, so one random pass is plenty; more only add wear.{trim}")));
-        }
-        notes.push(callout(t, ph::INFO, t.accent, "Fill files go in a hidden .fde-wipe folder and are deleted when the wipe ends or is cancelled; the drive is full meanwhile.".into()));
+        const FILL: &str = "Fill files sit in a hidden .fde-wipe folder until the wipe ends.";
+        let notes = vec![match strategy.filter(|_| flash) {
+            Some(st) => {
+                let trim = if st.retrim { " TRIM runs after." } else { "" };
+                callout(t, ph::LIGHTNING, t.accent, format!("Flash drive: spare blocks can't be reached, so one pass is enough.{trim} {FILL}"))
+            }
+            None => callout(t, ph::INFO, t.accent, FILL.into()),
+        }];
 
         div()
             .flex_1()
