@@ -43,6 +43,15 @@ directly. `run-erase` erases the paths given on the command line at once: only e
   committed.
 - Linux-only code can't be built on the Windows dev machine: review by hand, let CI check it.
 
+## Releases
+
+The convention shared by every Akulav app, in [docs/RELEASING.md](docs/RELEASING.md): SemVer, one version file,
+`CHANGELOG.md` with `## [X.Y.Z] - YYYY-MM-DD` sections, a release commit `vX.Y.Z: <summary>` tagged `vX.Y.Z`.
+Pushing the tag runs `.github/workflows/release.yml`: `ci.yml` again (its build jobs leave the release files as
+artifacts), then a release with exactly `FastDiskEraser-setup.exe`, `FastDiskEraser-linux-x64` and `SHA256SUMS.txt` (also covering the source archives).
+A push to `main` only runs `ci.yml`. `bash .github/scripts/version.sh` (the same in every repository) checks the
+version file against the changelog; with a tag it prints that version's notes.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships. It is local only (`graphify-out/` is git-ignored).

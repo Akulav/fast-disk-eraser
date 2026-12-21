@@ -1,0 +1,91 @@
+# CI: checks and builds on every push to main and every pull request; release.yml runs it again and publishes what
+# the builds leave as artifacts. "Version" is the same in every Akulav repository (docs/RELEASING.md); the other jobs
+# are this project's own.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: The version file and CHANGELOG.md agree
+        run: bash .github/scripts/version.sh
+
+  windows:
+    name: Windows x64
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --release
+      - name: Build
+        run: cargo build --release
+      - name: Version for the setup
+        id: v
+        shell: bash
+        run: echo "version=$(bash .github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Setup (install + update in one file)
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" "/DSourceExe=$PWD\target\release\FastDiskEraser.exe" installer\fast-disk-eraser.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item dist\FastDiskEraser-setup.exe .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FastDiskEraser-setup.exe
+          path: FastDiskEraser-setup.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Zig (for an old-glibc build that runs on most distros)
+        run: |
+          pip install ziglang
+          cargo install cargo-zigbuild --locked
+      # Linux keeps the egui window (GPUI's Linux backend needs Vulkan and libraries this portable build can't carry).
+      - name: Test
+        run: cargo test --release --features egui-ui
+      - name: Build (glibc 2.28+)
+        run: |
+          cargo zigbuild --release --features egui-ui --target x86_64-unknown-linux-gnu.2.28
+          cp target/x86_64-unknown-linux-gnu/release/FastDiskEraser FastDiskEraser-linux-x64
+          chmod +x FastDiskEraser-linux-x64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FastDiskEraser-linux-x64
+          path: FastDiskEraser-linux-x64
+          if-no-files-found: error

@@ -8,9 +8,10 @@
 
 No telemetry. No ads. No bloat. One file per system that installs and updates itself.
 
-[![Latest release](https://img.shields.io/github/v/release/Akulav/fast-disk-eraser?style=for-the-badge&label=release&color=e5383b)](https://github.com/Akulav/fast-disk-eraser/releases/latest)
+[![Version](https://img.shields.io/github/v/release/Akulav/fast-disk-eraser?style=for-the-badge&label=version&color=8b5cf6)](CHANGELOG.md)
 [![Downloads](https://img.shields.io/github/downloads/Akulav/fast-disk-eraser/total?style=for-the-badge&color=f4b740)](https://github.com/Akulav/fast-disk-eraser/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/fast-disk-eraser/build.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/fast-disk-eraser/actions/workflows/build.yml)
+[![Commits](https://img.shields.io/github/last-commit/Akulav/fast-disk-eraser/main?style=for-the-badge&label=updated)](https://github.com/Akulav/fast-disk-eraser/commits/main)
+[![Build](https://img.shields.io/github/actions/workflow/status/Akulav/fast-disk-eraser/ci.yml?branch=main&style=for-the-badge&label=build)](https://github.com/Akulav/fast-disk-eraser/actions/workflows/ci.yml)
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black)
@@ -18,6 +19,8 @@ No telemetry. No ads. No bloat. One file per system that installs and updates it
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
 ### [⬇ Download the latest release](https://github.com/Akulav/fast-disk-eraser/releases/latest)
+
+<sub>Every version is a <a href="https://github.com/Akulav/fast-disk-eraser/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and <code>SHA256SUMS.txt</code> with the SHA-256 checksum of each.</sub>
 
 </div>
 
@@ -131,17 +134,21 @@ The setup lands in `dist/`. `assets/make_icons.py` regenerates the icon, banner 
 
 ### Publishing a release
 
-1. Bump `version` in `Cargo.toml`.
-2. Push to `main`.
-3. The [build workflow](.github/workflows/build.yml) tests and builds both systems and, when no release with that
-   version exists yet, tags the commit and publishes the release with exactly two programs,
-   `FastDiskEraser-setup.exe` and `FastDiskEraser-linux-x64`, plus `SHA256SUMS.txt`.
+Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](docs/RELEASING.md)):
+
+1. Bump `version` in `Cargo.toml` and date its section in [`CHANGELOG.md`](CHANGELOG.md).
+2. Commit as `vX.Y.Z: …`, tag `vX.Y.Z` and push the commit and the tag.
+3. The tag runs [`release.yml`](.github/workflows/release.yml): the checks and builds in
+   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with exactly `FastDiskEraser-setup.exe` and `FastDiskEraser-linux-x64`,
+   plus `SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 
 </details>
 
 ## 📚 Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it works inside and where each piece of the code lives
+- [docs/API.md](docs/API.md): the API reference: the command line, environment variables, files and the update check
+- [docs/RELEASING.md](docs/RELEASING.md): versions, the changelog, and how a tag becomes a GitHub release with checksums
 - [CLAUDE.md](CLAUDE.md): notes and rules for working on the code
 
 ## 🙏 Credits
