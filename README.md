@@ -18,9 +18,11 @@ No telemetry. No ads. No bloat. One file per system that installs and updates it
 ![Rust](https://img.shields.io/badge/made%20with-Rust-B7410E?style=flat-square&logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/license-source--available-5c6270?style=flat-square)
 
+[Features](#-features) · [Your files](#-your-files-stay-in-one-folder) · [Upgrading](#-upgrading) · [Command line](#%EF%B8%8F-command-line) · [Docs](#-documentation)
+
 ### [⬇ Download the latest release](https://github.com/Akulav/fast-disk-eraser/releases/latest)
 
-<sub>Every version is a <a href="https://github.com/Akulav/fast-disk-eraser/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and <code>SHA256SUMS.txt</code> with the SHA-256 checksum of each.</sub>
+<sub>Every version is a <a href="https://github.com/Akulav/fast-disk-eraser/releases">GitHub Release</a> with one file per system, its source archives (.zip, .tar.gz) and their SHA-256 checksums.</sub>
 
 </div>
 
@@ -32,13 +34,13 @@ One file per system. The same file installs the app the first time and updates i
 
 | Platform | File | Notes |
 | :-- | :-- | :-- |
-| 🪟 **Windows 10 / 11** (x64) | [`FastDiskEraser-setup.exe`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-setup.exe) | Asks where to install. No admin rights needed. |
-| 🐧 **Linux** (x64) | [`FastDiskEraser-linux-x64`](https://github.com/Akulav/fast-disk-eraser/releases/latest/download/FastDiskEraser-linux-x64) | glibc 2.28+, OpenGL, X11 or Wayland. `chmod +x` and run. |
+| 🪟 **Windows 10 / 11** (x64) | [`fast-disk-eraser-X.Y.Z-windows-x64-setup.exe`](https://github.com/Akulav/fast-disk-eraser/releases/latest) | Asks where to install. No admin rights needed. |
+| 🐧 **Linux** (x64) | [`fast-disk-eraser-X.Y.Z-linux-x64`](https://github.com/Akulav/fast-disk-eraser/releases/latest) | glibc 2.28+, OpenGL, X11 or Wayland. `chmod +x` and run. |
 
 The Windows window is drawn with [GPUI](https://www.gpui.rs) and uses the system's own title bar (full-size
 Windows 11 caption buttons with snap layouts); light and dark follow the system. Linux uses an egui window in the same colours.
 
-Every release also ships `SHA256SUMS.txt` so you can verify your download.
+Every release also has `fast-disk-eraser-X.Y.Z-SHA256SUMS.txt`, so you can check your download.
 
 ## ✨ Features
 
@@ -86,9 +88,9 @@ Outside that folder there are only the OS's own entries for an installed app (St
 
 **Portable mode:** put an empty `portable.txt` next to the program (or start it with `--portable`) and it never installs, just keeps its files next to itself.
 
-## 🔄 Updates
+## 🔄 Upgrading
 
-The app checks GitHub for a newer release (can be turned off in Settings). Updating downloads this system's file into `cache/update`, checks its SHA-256 against the release's `SHA256SUMS.txt`, then:
+The app checks GitHub for a newer release (can be turned off in Settings). Updating downloads this system's file into `cache/update`, checks its SHA-256 against the release's checksums, then:
 
 - **Windows:** runs the setup silently in update mode. It installs into the same folder and restarts the app.
 - **Linux:** swaps the binary in place and restarts.
@@ -139,8 +141,8 @@ Releases follow the convention shared by every Akulav app ([docs/RELEASING.md](d
 1. Bump `version` in `Cargo.toml` and date its section in [`CHANGELOG.md`](CHANGELOG.md).
 2. Commit as `vX.Y.Z: …`, tag `vX.Y.Z` and push the commit and the tag.
 3. The tag runs [`release.yml`](.github/workflows/release.yml): the checks and builds in
-   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with exactly `FastDiskEraser-setup.exe` and `FastDiskEraser-linux-x64`,
-   plus `SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
+   [`ci.yml`](.github/workflows/ci.yml) run again, then a GitHub release is published with `fast-disk-eraser-X.Y.Z-windows-x64-setup.exe`, `fast-disk-eraser-X.Y.Z-linux-x64`
+   and `fast-disk-eraser-X.Y.Z-SHA256SUMS.txt` (which also covers the source archives). The notes come from the changelog.
 
 </details>
 

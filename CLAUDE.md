@@ -25,7 +25,7 @@ directly. `run-erase` erases the paths given on the command line at once: only e
 - `src/core/` — the erasing engine: `erase.rs` (files/folders), `freespace.rs` (free-space wipe), `method.rs`
   (overwrite methods / passes), `media.rs` (drive type, TRIM, system drive, erase strategy), `io.rs` (unbuffered
   aligned writes, random-data thread), `rng.rs`, `drives.rs`, `progress.rs`
-- `src/app/` — app plumbing: `paths.rs`, `settings.rs`, `net.rs`, `update.rs` (GitHub releases + `SHA256SUMS.txt`),
+- `src/app/` — app plumbing: `paths.rs`, `settings.rs`, `net.rs`, `update.rs` (GitHub releases + checksums),
   `install/` (Windows / Unix self-install)
 - `src/gui/` — GPUI window for Windows (`app.rs` state, `view.rs` drawing, `theme.rs` tokens + widgets)
 - `src/ui/` — egui window for Linux (`app.rs`, `pages.rs`, `theme.rs`, `widgets.rs`); `src/cli.rs` — CLI flags
@@ -48,7 +48,8 @@ directly. `run-erase` erases the paths given on the command line at once: only e
 The convention shared by every Akulav app, in [docs/RELEASING.md](docs/RELEASING.md): SemVer, one version file,
 `CHANGELOG.md` with `## [X.Y.Z] - YYYY-MM-DD` sections, a release commit `vX.Y.Z: <summary>` tagged `vX.Y.Z`.
 Pushing the tag runs `.github/workflows/release.yml`: `ci.yml` again (its build jobs leave the release files as
-artifacts), then a release with exactly `FastDiskEraser-setup.exe`, `FastDiskEraser-linux-x64` and `SHA256SUMS.txt` (also covering the source archives).
+artifacts), then a release with `fast-disk-eraser-X.Y.Z-windows-x64-setup.exe`, `fast-disk-eraser-X.Y.Z-linux-x64` and
+`fast-disk-eraser-X.Y.Z-SHA256SUMS.txt` (also covering the source archives), plus the pre-1.6.0 names while `OLD_NAMES` is on.
 A push to `main` only runs `ci.yml`. `bash .github/scripts/version.sh` (the same in every repository) checks the
 version file against the changelog; with a tag it prints that version's notes.
 

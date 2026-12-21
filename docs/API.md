@@ -112,7 +112,7 @@ When `check_updates` is on, the program asks GitHub once at start, from a worker
    program's own user agent, 15 s to connect and 30 s for the answer.
 2. Drafts and pre-releases are ignored. The tag's leading `v` is dropped and the version compared numerically with
    the running one (`1.10.0` > `1.9.0`).
-3. The release must have **this system's file** and `SHA256SUMS.txt`. The checksum line for the file
+3. The release must have **this system's file** and `fast-disk-eraser-X.Y.Z-SHA256SUMS.txt`, both with that version in the name. The checksum line for the file
    (`<hex>  <name>`) is read; without it no update is offered.
 4. The user decides. The file is downloaded into `cache/update/`, its SHA-256 compared with that line, and only then
    applied: on Windows the setup runs with `/UPDATE` into the same folder; on Linux the binary in the install folder is
@@ -123,13 +123,16 @@ changed or cut short on the way is refused.
 
 ## Release files
 
-Every release has exactly these files (`.github/workflows/release.yml`, `ASSETS`). Their names are part of the API:
+Every release has exactly these files (`.github/workflows/release.yml`). Their names are part of the API:
 installed copies look for them, so they never change.
 
 | File | System | What it is |
 |---|---|---|
-| `FastDiskEraser-setup.exe` | Windows 10/11 x64 | Inno Setup: installs, and run again (or by the updater) updates the same folder |
-| `FastDiskEraser-linux-x64` | Linux x64, glibc 2.28+ | The program; it offers to install itself into a folder you pick |
-| `SHA256SUMS.txt` | all | SHA-256 of the two files above and of the source archives (`fast-disk-eraser-X.Y.Z.zip`, `.tar.gz`) |
+| `fast-disk-eraser-X.Y.Z-windows-x64-setup.exe` | Windows 10/11 x64 | Inno Setup: installs, and run again (or by the updater) updates the same folder |
+| `fast-disk-eraser-X.Y.Z-linux-x64` | Linux x64, glibc 2.28+ | The program; it offers to install itself into a folder you pick |
+| `fast-disk-eraser-X.Y.Z-SHA256SUMS.txt` | all | SHA-256 of the two files above and of the source archives (`fast-disk-eraser-X.Y.Z.zip`, `.tar.gz`) |
+
+While `OLD_NAMES` is on in `release.yml`, a release also has the same files as `FastDiskEraser-setup.exe`,
+`FastDiskEraser-linux-x64` and `SHA256SUMS.txt`: copies up to 1.5.3 look for those names.
 
 Plus GitHub's own "Source code (zip)" and "(tar.gz)". How releases are made: [RELEASING.md](RELEASING.md).

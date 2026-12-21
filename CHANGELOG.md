@@ -4,6 +4,12 @@ All notable changes to Fast Disk Eraser are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 Older versions are described on the [releases page](https://github.com/Akulav/fast-disk-eraser/releases).
 
+## [1.6.0] - 2026-12-22
+
+### Changed
+
+- Release files are named the same way in every Akulav project: `fast-disk-eraser-X.Y.Z-windows-x64-setup.exe`, `fast-disk-eraser-X.Y.Z-linux-x64` and `fast-disk-eraser-X.Y.Z-SHA256SUMS.txt`. The app looks for these names from now on. This release also carries the old names, so installed copies update to it as usual.
+
 ## [1.5.3] - 2026-12-21
 
 ### Added

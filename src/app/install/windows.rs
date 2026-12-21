@@ -8,7 +8,7 @@ use std::process::Command;
 use anyhow::{bail, Context, Result};
 
 use super::{installed_root, Offer};
-use crate::app::update::{ASSET_WINDOWS, CURRENT_VERSION};
+use crate::app::update::{SETUP_NAME, CURRENT_VERSION};
 
 /// Inno Setup `AppId` from the .iss file; Inno keeps the chosen folder in this uninstall key.
 pub const INNO_UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{1DF3E4F2-0C1C-4D54-B077-35580DCA2AB3}_is1";
@@ -34,12 +34,12 @@ pub fn on_installed_start(root: &Path) {
 
 #[cfg_attr(all(windows, not(feature = "egui-ui")), allow(dead_code))] // only the egui window installs itself
 pub fn install_and_launch(_root: &Path, _args: &[&str]) -> Result<()> {
-    bail!("on Windows, install with {ASSET_WINDOWS}")
+    bail!("on Windows, install with {SETUP_NAME}")
 }
 
 /// The setup is downloaded into the app's own folder (`cache\update`), never `%TEMP%`.
 pub fn staging_path() -> Result<PathBuf> {
-    Ok(super::update_dir()?.join(ASSET_WINDOWS))
+    Ok(super::update_dir()?.join(SETUP_NAME))
 }
 
 /// Run the setup silently in update mode. It installs into the same folder, closes this app and

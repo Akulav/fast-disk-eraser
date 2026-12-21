@@ -94,7 +94,7 @@ for a whole SSD use the drive's own secure-erase or full-disk encryption.
 |---|---|
 | `paths.rs` | Everything lives in the install folder next to the program |
 | `settings.rs` | `settings.json` (preferences) and `history.json` (finished jobs) |
-| `update.rs`, `net.rs` | Update check and download from GitHub releases, verified against `SHA256SUMS.txt` |
+| `update.rs`, `net.rs` | Update check and download from GitHub releases, verified against the release's checksums |
 | `install/` | Inno Setup on Windows (`installer/fast-disk-eraser.iss`); self-install on Linux |
 
 ## The window
